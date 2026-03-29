@@ -33,9 +33,14 @@ async fn main() {
     // 加载游戏资源
     let bg_tex = load_texture("asset/background.png").await.unwrap();
     let player_tex = load_texture("asset/player.png").await.unwrap();
-    let enemy_tex = load_texture("asset/enemy_1.png").await.unwrap();
     let bullet_tex = load_texture("asset/player_bullet.png").await.unwrap();
     let bgm = load_sound("asset/bgm.ogg").await.unwrap();
+
+    // 加载不同类型的敌人贴图
+    let mut enemy_textures = std::collections::HashMap::new();
+    for etype in [EnemyType::Minion, EnemyType::Elite] {
+        enemy_textures.insert(etype, load_texture(etype.texture_path()).await.unwrap());
+    }
 
     // 加载自定义中文字体
     let font = load_ttf_font("asset/unifont.otf").await.unwrap();
@@ -43,11 +48,10 @@ async fn main() {
     let bg_h = bg_tex.height().max(10.0);
 
     println!(
-        "资源加载完成：背景({}x{}), 敌人({}x{})",
+        "资源加载完成：背景({}x{}), 敌人类型数量({})",
         bg_tex.width(),
         bg_tex.height(),
-        enemy_tex.width(),
-        enemy_tex.height()
+        enemy_textures.len()
     );
 
     let mut player = Player {
@@ -217,27 +221,15 @@ async fn main() {
                 if enemy_spawn_timer <= 0.0 {
                     for enemy in enemies.iter_mut() {
                         if !enemy.active {
-                            enemy.active = true;
-                            let is_elite = rand::gen_range(0, 100) < 20;
-                            if is_elite {
-                                enemy.w = 150.0;
-                                enemy.h = 150.0;
-                                enemy.hp = 5;
-                                enemy.max_hp = 5;
-                                enemy.speed = 150.0;
-                                enemy.score_value = 50;
-                                enemy.enemy_type = EnemyType::Elite;
+                            let enemy_type = if rand::gen_range(0, 100) < 20 {
+                                EnemyType::Elite
                             } else {
-                                enemy.w = 100.0;
-                                enemy.h = 100.0;
-                                enemy.hp = 2;
-                                enemy.max_hp = 2;
-                                enemy.speed = 250.0;
-                                enemy.score_value = 10;
-                                enemy.enemy_type = EnemyType::Minion;
-                            }
-                            enemy.x = rand::gen_range(0.0, screen_width() - enemy.w);
-                            enemy.y = -enemy.h;
+                                EnemyType::Minion
+                            };
+                            let spawn_x =
+                                rand::gen_range(0.0, screen_width() - enemy_type.get_config().w);
+                            let spawn_y = -enemy_type.get_config().h;
+                            enemy.spawn(spawn_x, spawn_y, enemy_type);
                             enemy_spawn_timer = rand::gen_range(0.5, 1.5);
                             break;
                         }
@@ -294,16 +286,18 @@ async fn main() {
 
                 for enemy in enemies.iter() {
                     if enemy.active {
-                        draw_texture_ex(
-                            &enemy_tex,
-                            enemy.x,
-                            enemy.y,
-                            WHITE,
-                            DrawTextureParams {
-                                dest_size: Some(vec2(enemy.w, enemy.h)),
-                                ..Default::default()
-                            },
-                        );
+                        if let Some(tex) = enemy_textures.get(&enemy.enemy_type) {
+                            draw_texture_ex(
+                                tex,
+                                enemy.x,
+                                enemy.y,
+                                WHITE,
+                                DrawTextureParams {
+                                    dest_size: Some(vec2(enemy.w, enemy.h)),
+                                    ..Default::default()
+                                },
+                            );
+                        }
                         draw_enemy_health_bar(enemy.x, enemy.y, enemy.w, enemy.hp, enemy.max_hp);
                     }
                 }

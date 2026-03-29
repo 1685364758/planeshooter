@@ -26,8 +26,17 @@ impl Entity {
     }
 }
 
+/// 敌人配置结构，用于定义每种敌人类型的固有属性
+pub struct EnemyConfig {
+    pub w: f32,
+    pub h: f32,
+    pub hp: i32,
+    pub speed: f32,
+    pub score_value: i32,
+}
+
 /// 敌人类型枚举
-#[derive(Copy, Clone, PartialEq)]
+#[derive(Copy, Clone, PartialEq, Eq, Hash)]
 pub enum EnemyType {
     /// 普通小怪
     Minion,
@@ -35,7 +44,37 @@ pub enum EnemyType {
     Elite,
 }
 
-/// 敌人类，包含额外的属性
+impl EnemyType {
+    /// 获取该类型的配置信息
+    pub fn get_config(&self) -> EnemyConfig {
+        match self {
+            EnemyType::Minion => EnemyConfig {
+                w: 100.0,
+                h: 100.0,
+                hp: 2,
+                speed: 250.0,
+                score_value: 10,
+            },
+            EnemyType::Elite => EnemyConfig {
+                w: 150.0,
+                h: 150.0,
+                hp: 5,
+                speed: 150.0,
+                score_value: 50,
+            },
+        }
+    }
+
+    /// 获取该类型对应的贴图资源路径
+    pub fn texture_path(&self) -> &'static str {
+        match self {
+            EnemyType::Minion => "asset/enemy_1.png",
+            EnemyType::Elite => "asset/enemy_1.png", // 暂时共用，未来可替换为 asset/enemy_2.png
+        }
+    }
+}
+
+/// 敌人类，包含状态属性
 #[derive(Clone)]
 pub struct Enemy {
     pub active: bool,          // 敌人是否活跃
@@ -65,6 +104,21 @@ impl Enemy {
             score_value: 0,
             enemy_type: EnemyType::Minion,
         }
+    }
+
+    /// 在指定位置以指定类型重生/初始化敌人
+    pub fn spawn(&mut self, x: f32, y: f32, enemy_type: EnemyType) {
+        let config = enemy_type.get_config();
+        self.active = true;
+        self.x = x;
+        self.y = y;
+        self.w = config.w;
+        self.h = config.h;
+        self.hp = config.hp;
+        self.max_hp = config.hp;
+        self.speed = config.speed;
+        self.score_value = config.score_value;
+        self.enemy_type = enemy_type;
     }
 }
 
