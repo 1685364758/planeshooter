@@ -1,0 +1,38 @@
+//! 游戏常量模块
+//! 存放游戏中使用的各种配置参数和固定数值
+
+/// 玩家移动速度（像素/秒）
+pub const PLAYER_SPEED: f32 = 400.0;
+/// 子弹移动速度（像素/秒）
+pub const BULLET_SPEED: f32 = 700.0;
+/// 射击频率（秒/次）
+pub const FIRE_RATE: f32 = 0.25;
+/// 被击中后无敌时间（秒）
+pub const INVINCIBLE_TIME: f32 = 3.0;
+/// 子弹最大数量（对象池大小）
+pub const MAX_BULLETS: usize = 100;
+/// 敌人最大数量（对象池大小）
+pub const MAX_ENEMIES: usize = 50;
+/// 子弹伤害值
+pub const BULLET_DAMAGE: i32 = 1;
+
+/// 玩家宽度
+pub const PLAYER_W: f32 = 100.0;
+/// 玩家高度
+pub const PLAYER_H: f32 = 100.0;
+/// 子弹宽度
+pub const BULLET_W: f32 = 12.0;
+/// 子弹高度
+pub const BULLET_H: f32 = 24.0;
+
+/// 暂停菜单宽度
+pub const PAUSE_MENU_WIDTH: f32 = 300.0;
+/// 暂停菜单高度
+pub const PAUSE_MENU_HEIGHT: f32 = 200.0;
+
+/// 菜单按钮宽度
+pub const MENU_BUTTON_WIDTH: f32 = 200.0;
+/// 菜单按钮高度
+pub const MENU_BUTTON_HEIGHT: f32 = 50.0;
+/// 菜单按钮间距
+pub const MENU_BUTTON_SPACING: f32 = 20.0;

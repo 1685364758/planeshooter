@@ -2,3 +2,5 @@
 /asset
 /_release
 /.vscode
+*.ps1
+GEMINI.md
