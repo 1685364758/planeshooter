@@ -1,6 +1,8 @@
 /target
-/asset
+/assets
 /_release
 /.vscode
 *.ps1
 GEMINI.md
+
+release.keystore

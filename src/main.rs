@@ -1,7 +1,7 @@
 //! --- 隐藏控制台窗口 ---
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use macroquad::audio::{PlaySoundParams, load_sound, play_sound};
+use macroquad::audio::{load_sound, play_sound, PlaySoundParams};
 use macroquad::prelude::*;
 
 mod constants;
@@ -30,11 +30,14 @@ fn window_conf() -> Conf {
 /// 游戏主函数
 #[macroquad::main(window_conf)]
 async fn main() {
+    // 为 PC 环境设置资源目录，Android 保持根目录
+    macroquad::file::set_pc_assets_folder("assets");
+
     // 加载游戏资源
-    let bg_tex = load_texture("asset/background.png").await.unwrap();
-    let player_tex = load_texture("asset/player.png").await.unwrap();
-    let bullet_tex = load_texture("asset/player_bullet.png").await.unwrap();
-    let bgm = load_sound("asset/bgm.ogg").await.unwrap();
+    let bg_tex = load_texture("background.png").await.unwrap();
+    let player_tex = load_texture("player.png").await.unwrap();
+    let bullet_tex = load_texture("player_bullet.png").await.unwrap();
+    let bgm = load_sound("bgm.ogg").await.unwrap();
 
     // 加载不同类型的敌人贴图
     let mut enemy_textures = std::collections::HashMap::new();
@@ -43,7 +46,7 @@ async fn main() {
     }
 
     // 加载自定义中文字体
-    let font = load_ttf_font("asset/unifont.otf").await.unwrap();
+    let font = load_ttf_font("unifont.otf").await.unwrap();
 
     let bg_h = bg_tex.height().max(10.0);
 

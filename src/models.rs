@@ -68,8 +68,8 @@ impl EnemyType {
     /// 获取该类型对应的贴图资源路径
     pub fn texture_path(&self) -> &'static str {
         match self {
-            EnemyType::Minion => "asset/enemy_1.png",
-            EnemyType::Elite => "asset/enemy_1.png", // 暂时共用，未来可替换为 asset/enemy_2.png
+            EnemyType::Minion => "enemy_1.png",
+            EnemyType::Elite => "enemy_1.png", // 暂时共用，未来可替换为 assets/enemy_2.png
         }
     }
 }
