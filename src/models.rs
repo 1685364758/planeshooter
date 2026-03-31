@@ -144,4 +144,28 @@ pub enum GameState {
     Paused,
     /// 游戏结束
     GameOver,
+    /// 设置菜单
+    Settings,
+}
+
+/// 游戏设置结构体
+pub struct GameSettings {
+    /// 主音量 (0.0 - 1.0)
+    pub master_volume: f32,
+    /// BGM音量 (0.0 - 1.0)
+    pub bgm_volume: f32,
+}
+
+impl GameSettings {
+    pub fn new() -> Self {
+        Self {
+            master_volume: 1.0,
+            bgm_volume: 0.5,
+        }
+    }
+
+    /// 获取实际的BGM播放音量（主音量 * BGM分音量）
+    pub fn get_actual_bgm_volume(&self) -> f32 {
+        self.master_volume * self.bgm_volume
+    }
 }

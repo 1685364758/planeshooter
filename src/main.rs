@@ -74,12 +74,14 @@ async fn main() {
     let mut bg_scroll_y = 0.0;
     let mut enemy_spawn_timer = 0.0;
     let mut game_state = GameState::MainMenu;
+    let mut previous_state = GameState::MainMenu;
+    let mut settings = GameSettings::new();
 
     play_sound(
         &bgm,
         PlaySoundParams {
             looped: true,
-            volume: 0.5,
+            volume: settings.get_actual_bgm_volume(),
         },
     );
 
@@ -92,8 +94,10 @@ async fn main() {
             GameState::MainMenu => {
                 if is_mouse_button_pressed(MouseButton::Left) {
                     let button_x = (screen_width() - MENU_BUTTON_WIDTH) / 2.0;
-                    let button_y = screen_height() * 0.5;
-                    if is_mouse_in_rect(button_x, button_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT) {
+                    let start_y = screen_height() * 0.45;
+
+                    // 开始游戏
+                    if is_mouse_in_rect(button_x, start_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT) {
                         game_state = GameState::Playing;
                         player.hp = 3;
                         score = 0;
@@ -106,7 +110,17 @@ async fn main() {
                         player.x = screen_width() / 2.0 - player.w / 2.0;
                         player.y = screen_height() - player.h - 20.0;
                     }
-                    let quit_y = button_y + MENU_BUTTON_HEIGHT + MENU_BUTTON_SPACING;
+
+                    // 游戏设置
+                    let settings_y = start_y + MENU_BUTTON_HEIGHT + MENU_BUTTON_SPACING;
+                    if is_mouse_in_rect(button_x, settings_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT)
+                    {
+                        previous_state = GameState::MainMenu;
+                        game_state = GameState::Settings;
+                    }
+
+                    // 退出游戏
+                    let quit_y = settings_y + MENU_BUTTON_HEIGHT + MENU_BUTTON_SPACING;
                     if is_mouse_in_rect(button_x, quit_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT) {
                         break;
                     }
@@ -155,12 +169,21 @@ async fn main() {
                     let menu_x = (screen_width() - PAUSE_MENU_WIDTH) / 2.0;
                     let menu_y = (screen_height() - PAUSE_MENU_HEIGHT) / 2.0;
                     let button_x = menu_x + (PAUSE_MENU_WIDTH - MENU_BUTTON_WIDTH) / 2.0;
-                    let continue_y = menu_y + 90.0;
+
+                    let continue_y = menu_y + 80.0;
                     if is_mouse_in_rect(button_x, continue_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT)
                     {
                         game_state = GameState::Playing;
                     }
-                    let menu_y_btn = continue_y + MENU_BUTTON_HEIGHT + 10.0;
+
+                    let settings_y = continue_y + MENU_BUTTON_HEIGHT + 10.0;
+                    if is_mouse_in_rect(button_x, settings_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT)
+                    {
+                        previous_state = GameState::Paused;
+                        game_state = GameState::Settings;
+                    }
+
+                    let menu_y_btn = settings_y + MENU_BUTTON_HEIGHT + 10.0;
                     if is_mouse_in_rect(button_x, menu_y_btn, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT)
                     {
                         game_state = GameState::MainMenu;
@@ -169,6 +192,27 @@ async fn main() {
 
                 clear_background(BLACK);
                 draw_pause_menu(&font, &bg_tex, bg_scroll_y);
+            }
+
+            GameState::Settings => {
+                if is_key_pressed(KeyCode::Escape) {
+                    game_state = previous_state;
+                }
+
+                if is_mouse_button_pressed(MouseButton::Left) {
+                    let menu_y = (screen_height() - SETTINGS_MENU_HEIGHT) / 2.0;
+                    let button_x = (screen_width() - MENU_BUTTON_WIDTH) / 2.0;
+                    let back_y = menu_y + 260.0;
+                    if is_mouse_in_rect(button_x, back_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT) {
+                        game_state = previous_state;
+                    }
+                }
+
+                clear_background(BLACK);
+                if draw_settings_menu(&mut settings, &font, &bg_tex, bg_scroll_y) {
+                    // 如果设置发生改变，同步更新音量
+                    macroquad::audio::set_sound_volume(&bgm, settings.get_actual_bgm_volume());
+                }
             }
 
             GameState::Playing => {

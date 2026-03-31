@@ -28,7 +28,12 @@ pub const BULLET_H: f32 = 24.0;
 /// 暂停菜单宽度
 pub const PAUSE_MENU_WIDTH: f32 = 300.0;
 /// 暂停菜单高度
-pub const PAUSE_MENU_HEIGHT: f32 = 200.0;
+pub const PAUSE_MENU_HEIGHT: f32 = 250.0;
+
+/// 设置菜单宽度
+pub const SETTINGS_MENU_WIDTH: f32 = 400.0;
+/// 设置菜单高度
+pub const SETTINGS_MENU_HEIGHT: f32 = 350.0;
 
 /// 菜单按钮宽度
 pub const MENU_BUTTON_WIDTH: f32 = 200.0;
@@ -36,3 +41,8 @@ pub const MENU_BUTTON_WIDTH: f32 = 200.0;
 pub const MENU_BUTTON_HEIGHT: f32 = 50.0;
 /// 菜单按钮间距
 pub const MENU_BUTTON_SPACING: f32 = 20.0;
+
+/// 滑动条宽度
+pub const SLIDER_WIDTH: f32 = 250.0;
+/// 滑动条高度
+pub const SLIDER_HEIGHT: f32 = 20.0;
