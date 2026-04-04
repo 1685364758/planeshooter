@@ -220,19 +220,42 @@ async fn main() {
                     game_state = GameState::Paused;
                 }
 
-                // 状态更新
+                // 状态更新 - 支持键盘和触摸/鼠标拖拽
+                // 键盘控制
+                let mut dx = 0.0;
+                let mut dy = 0.0;
+                
                 if is_key_down(KeyCode::W) {
-                    player.y -= PLAYER_SPEED * dt;
+                    dy -= PLAYER_SPEED * dt;
                 }
                 if is_key_down(KeyCode::S) {
-                    player.y += PLAYER_SPEED * dt;
+                    dy += PLAYER_SPEED * dt;
                 }
                 if is_key_down(KeyCode::A) {
-                    player.x -= PLAYER_SPEED * dt;
+                    dx -= PLAYER_SPEED * dt;
                 }
                 if is_key_down(KeyCode::D) {
-                    player.x += PLAYER_SPEED * dt;
+                    dx += PLAYER_SPEED * dt;
                 }
+                
+                // 触摸/鼠标拖拽控制
+                  if is_mouse_button_down(MouseButton::Left) {
+                      let (mouse_x, mouse_y) = mouse_position();
+                      
+                      // 直接设置玩家位置到鼠标位置（减去飞机尺寸的一半以对齐中心）
+                      let target_x = mouse_x - player.w / 2.0;
+                      let target_y = mouse_y - player.h / 2.0;
+                      
+                      // 直接移动到目标位置，无速度限制
+                      dx = target_x - player.x;
+                      dy = target_y - player.y;
+                  }
+                
+                // 应用移动
+                player.x += dx;
+                player.y += dy;
+                
+                // 边界检查
                 player.x = player.x.clamp(0.0, screen_width() - player.w);
                 player.y = player.y.clamp(0.0, screen_height() - player.h);
 
