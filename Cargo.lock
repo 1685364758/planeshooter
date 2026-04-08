@@ -278,7 +278,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "plane_shooter"
+name = "planeshooter"
 version = "0.1.0"
 dependencies = [
  "macroquad",

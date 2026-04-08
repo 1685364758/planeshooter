@@ -1,5 +1,5 @@
 [package]
-name = "plane_shooter"
+name = "planeshooter"
 version = "0.1.0"
 edition = "2021"
 
@@ -12,9 +12,31 @@ panic = "abort"        # 遇到 panic 直接退出。消除展开（unwind）堆
 strip = true           # 移除二进制文件中的符号表和调试信息（减小体积，不影响运行速度）
 # ===============
 
-[build-dependencies]
+[target.'cfg(windows)'.build-dependencies]
 winres = "0.1"
 
 # === 依赖项 ===
 [dependencies]
 macroquad = { version = "0.4", features = ["audio"] }
+
+[package.metadata.android]
+# 指定应用包名
+package_name = "com.heob8r.planeshooter"
+# 指定应用名称
+label = "刘子铜飞机大战"
+# 指定最低 SDK 版本
+min_sdk_version = 21
+# 指定仅编译 arm64 (aarch64)
+build_targets = ["aarch64-linux-android"]
+# 如果你的游戏有图片/音频等资源文件，指定资源文件夹路径
+assets = "assets/"
+
+res = "android_res/"
+# 指定应用图标
+icon = "@mipmap/icon"
+
+fullscreen = true
+
+# (可选) 屏幕方向等 Android 属性配置
+# [package.metadata.android.activity_attributes]
+# "android:screenOrientation" = "sensorLandscape" # 横屏

@@ -1,7 +1,24 @@
 //! 工具函数模块
-//! 存放碰撞检测、输入辅助等通用工具
+//! 存放碰撞检测、输入辅助、缩放等通用工具
 
 use macroquad::input::mouse_position;
+use macroquad::window::screen_width;
+
+use crate::constants::DESIGN_WIDTH;
+
+/// 全局缩放倍率，基于当前屏幕宽度与设计宽度的比值
+pub fn scale() -> f32 {
+    #[cfg(target_os = "android")]
+    return (screen_width() / DESIGN_WIDTH) * 1.3;
+
+    #[cfg(not(target_os = "android"))]
+    return screen_width() / DESIGN_WIDTH;
+}
+
+/// 将设计像素值缩放到实际屏幕像素值
+pub fn s(v: f32) -> f32 {
+    v * scale()
+}
 
 /// 矩形碰撞检测函数
 ///

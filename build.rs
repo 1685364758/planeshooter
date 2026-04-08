@@ -21,7 +21,7 @@ fn main() {
     }
 }
 
-// #[cfg(not(windows))]
-// fn main() {
-//     // 非 Windows 系统不执行此操作
-// }
+#[cfg(not(windows))]
+fn main() {
+    // 非 Windows 系统不执行此操作
+}

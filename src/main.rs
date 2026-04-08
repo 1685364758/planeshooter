@@ -31,6 +31,7 @@ fn window_conf() -> Conf {
 #[macroquad::main(window_conf)]
 async fn main() {
     // 为 PC 环境设置资源目录，Android 保持根目录
+    #[cfg(not(target_os = "android"))]
     macroquad::file::set_pc_assets_folder("assets");
 
     // 加载游戏资源
@@ -58,10 +59,10 @@ async fn main() {
     );
 
     let mut player = Player {
-        x: screen_width() / 2.0 - PLAYER_W / 2.0,
-        y: screen_height() - PLAYER_H - 20.0,
-        w: PLAYER_W,
-        h: PLAYER_H,
+        x: screen_width() / 2.0 - s(PLAYER_W) / 2.0,
+        y: screen_height() - s(PLAYER_H) - s(20.0),
+        w: s(PLAYER_W),
+        h: s(PLAYER_H),
         hp: 3,
         invincible_timer: 0.0,
         fire_cooldown: 0.0,
@@ -90,17 +91,17 @@ async fn main() {
 
     loop {
         let dt = get_frame_time();
-        bg_scroll_y = (bg_scroll_y + 100.0 * dt) % bg_h;
+        bg_scroll_y = (bg_scroll_y + scale() * 100.0 * dt) % bg_h;
         let mut is_game_over = false;
 
         match game_state {
             GameState::MainMenu => {
                 if is_mouse_button_pressed(MouseButton::Left) {
-                    let button_x = (screen_width() - MENU_BUTTON_WIDTH) / 2.0;
+                    let button_x = (screen_width() - s(MENU_BUTTON_WIDTH)) / 2.0;
                     let start_y = screen_height() * 0.45;
 
                     // 开始游戏
-                    if is_mouse_in_rect(button_x, start_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT) {
+                    if is_mouse_in_rect(button_x, start_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT)) {
                         game_state = GameState::Playing;
                         player.hp = 3;
                         score = 0;
@@ -111,21 +112,21 @@ async fn main() {
                             b.active = false;
                         }
                         player.x = screen_width() / 2.0 - player.w / 2.0;
-                        player.y = screen_height() - player.h - 20.0;
+                        player.y = screen_height() - player.h - s(20.0);
                     }
 
                     // 游戏设置
-                    let settings_y = start_y + MENU_BUTTON_HEIGHT + MENU_BUTTON_SPACING;
-                    if is_mouse_in_rect(button_x, settings_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT)
+                    let settings_y = start_y + s(MENU_BUTTON_HEIGHT) + s(MENU_BUTTON_SPACING);
+                    if is_mouse_in_rect(button_x, settings_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT))
                     {
                         previous_state = GameState::MainMenu;
                         game_state = GameState::Settings;
                     }
 
                     // 退出游戏
-                    let quit_y = settings_y + MENU_BUTTON_HEIGHT + MENU_BUTTON_SPACING;
-                    if is_mouse_in_rect(button_x, quit_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT) {
-                        break;
+                    let quit_y = settings_y + s(MENU_BUTTON_HEIGHT) + s(MENU_BUTTON_SPACING);
+                    if is_mouse_in_rect(button_x, quit_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT)) {
+                        std::process::exit(0);
                     }
                 }
 
@@ -135,11 +136,11 @@ async fn main() {
 
             GameState::GameOver => {
                 if is_mouse_button_pressed(MouseButton::Left) {
-                    let menu_x = (screen_width() - PAUSE_MENU_WIDTH) / 2.0;
-                    let menu_y = (screen_height() - PAUSE_MENU_HEIGHT) / 2.0;
-                    let button_x = menu_x + (PAUSE_MENU_WIDTH - MENU_BUTTON_WIDTH) / 2.0;
-                    let restart_y = menu_y + 110.0;
-                    if is_mouse_in_rect(button_x, restart_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT)
+                    let menu_x = (screen_width() - s(PAUSE_MENU_WIDTH)) / 2.0;
+                    let menu_y = (screen_height() - s(PAUSE_MENU_HEIGHT)) / 2.0;
+                    let button_x = menu_x + (s(PAUSE_MENU_WIDTH) - s(MENU_BUTTON_WIDTH)) / 2.0;
+                    let restart_y = menu_y + s(110.0);
+                    if is_mouse_in_rect(button_x, restart_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT))
                     {
                         game_state = GameState::Playing;
                         player.hp = 3;
@@ -151,10 +152,10 @@ async fn main() {
                             b.active = false;
                         }
                         player.x = screen_width() / 2.0 - player.w / 2.0;
-                        player.y = screen_height() - player.h - 20.0;
+                        player.y = screen_height() - player.h - s(20.0);
                     }
-                    let menu_y_btn = restart_y + MENU_BUTTON_HEIGHT + 10.0;
-                    if is_mouse_in_rect(button_x, menu_y_btn, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT)
+                    let menu_y_btn = restart_y + s(MENU_BUTTON_HEIGHT) + s(10.0);
+                    if is_mouse_in_rect(button_x, menu_y_btn, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT))
                     {
                         game_state = GameState::MainMenu;
                     }
@@ -169,25 +170,25 @@ async fn main() {
                     game_state = GameState::Playing;
                 }
                 if is_mouse_button_pressed(MouseButton::Left) {
-                    let menu_x = (screen_width() - PAUSE_MENU_WIDTH) / 2.0;
-                    let menu_y = (screen_height() - PAUSE_MENU_HEIGHT) / 2.0;
-                    let button_x = menu_x + (PAUSE_MENU_WIDTH - MENU_BUTTON_WIDTH) / 2.0;
+                    let menu_x = (screen_width() - s(PAUSE_MENU_WIDTH)) / 2.0;
+                    let menu_y = (screen_height() - s(PAUSE_MENU_HEIGHT)) / 2.0;
+                    let button_x = menu_x + (s(PAUSE_MENU_WIDTH) - s(MENU_BUTTON_WIDTH)) / 2.0;
 
-                    let continue_y = menu_y + 80.0;
-                    if is_mouse_in_rect(button_x, continue_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT)
+                    let continue_y = menu_y + s(80.0);
+                    if is_mouse_in_rect(button_x, continue_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT))
                     {
                         game_state = GameState::Playing;
                     }
 
-                    let settings_y = continue_y + MENU_BUTTON_HEIGHT + 10.0;
-                    if is_mouse_in_rect(button_x, settings_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT)
+                    let settings_y = continue_y + s(MENU_BUTTON_HEIGHT) + s(10.0);
+                    if is_mouse_in_rect(button_x, settings_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT))
                     {
                         previous_state = GameState::Paused;
                         game_state = GameState::Settings;
                     }
 
-                    let menu_y_btn = settings_y + MENU_BUTTON_HEIGHT + 10.0;
-                    if is_mouse_in_rect(button_x, menu_y_btn, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT)
+                    let menu_y_btn = settings_y + s(MENU_BUTTON_HEIGHT) + s(10.0);
+                    if is_mouse_in_rect(button_x, menu_y_btn, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT))
                     {
                         game_state = GameState::MainMenu;
                     }
@@ -203,10 +204,10 @@ async fn main() {
                 }
 
                 if is_mouse_button_pressed(MouseButton::Left) {
-                    let menu_y = (screen_height() - SETTINGS_MENU_HEIGHT) / 2.0;
-                    let button_x = (screen_width() - MENU_BUTTON_WIDTH) / 2.0;
-                    let back_y = menu_y + 260.0;
-                    if is_mouse_in_rect(button_x, back_y, MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT) {
+                    let menu_y = (screen_height() - s(SETTINGS_MENU_HEIGHT)) / 2.0;
+                    let button_x = (screen_width() - s(MENU_BUTTON_WIDTH)) / 2.0;
+                    let back_y = menu_y + s(260.0);
+                    if is_mouse_in_rect(button_x, back_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT)) {
                         game_state = previous_state;
                     }
                 }
@@ -225,9 +226,9 @@ async fn main() {
 
                 // 暂停按钮点击检测（支持触屏）
                 if is_mouse_button_pressed(MouseButton::Left) {
-                    let btn_x = screen_width() - PAUSE_BTN_SIZE - PAUSE_BTN_MARGIN;
-                    let btn_y = PAUSE_BTN_MARGIN;
-                    if is_mouse_in_rect(btn_x, btn_y, PAUSE_BTN_SIZE, PAUSE_BTN_SIZE) {
+                    let btn_x = screen_width() - s(PAUSE_BTN_SIZE) - s(PAUSE_BTN_MARGIN);
+                    let btn_y = s(PAUSE_BTN_MARGIN);
+                    if is_mouse_in_rect(btn_x, btn_y, s(PAUSE_BTN_SIZE), s(PAUSE_BTN_SIZE)) {
                         game_state = GameState::Paused;
                     }
                 }
@@ -238,16 +239,16 @@ async fn main() {
                 let mut dy = 0.0;
 
                 if is_key_down(KeyCode::W) {
-                    dy -= PLAYER_SPEED * dt;
+                    dy -= scale() * PLAYER_SPEED * dt;
                 }
                 if is_key_down(KeyCode::S) {
-                    dy += PLAYER_SPEED * dt;
+                    dy += scale() * PLAYER_SPEED * dt;
                 }
                 if is_key_down(KeyCode::A) {
-                    dx -= PLAYER_SPEED * dt;
+                    dx -= scale() * PLAYER_SPEED * dt;
                 }
                 if is_key_down(KeyCode::D) {
-                    dx += PLAYER_SPEED * dt;
+                    dx += scale() * PLAYER_SPEED * dt;
                 }
 
                 // 触摸/鼠标拖拽控制 - 只有在点击飞机时才能拖拽
@@ -290,6 +291,8 @@ async fn main() {
                     for bullet in bullets.iter_mut() {
                         if !bullet.active {
                             bullet.active = true;
+                            bullet.w = s(BULLET_W);
+                            bullet.h = s(BULLET_H);
                             bullet.x = player.x + player.w / 2.0 - bullet.w / 2.0;
                             bullet.y = player.y;
                             player.fire_cooldown = FIRE_RATE;
@@ -300,7 +303,7 @@ async fn main() {
 
                 for bullet in bullets.iter_mut() {
                     if bullet.active {
-                        bullet.y -= BULLET_SPEED * dt;
+                        bullet.y -= scale() * BULLET_SPEED * dt;
                         if bullet.y < -bullet.h {
                             bullet.active = false;
                         }
@@ -425,28 +428,29 @@ async fn main() {
 
                 draw_text_ex(
                     &format!("分数: {}", score),
-                    10.0,
-                    30.0,
+                    s(10.0),
+                    s(30.0),
                     TextParams {
                         font: Some(&font),
-                        font_size: 30,
+                        font_size: (30.0 * scale()) as u16,
                         color: YELLOW,
                         ..Default::default()
                     },
                 );
                 draw_text_ex(
                     &format!("生命: {}", player.hp),
-                    10.0,
-                    60.0,
+                    s(10.0),
+                    s(60.0),
                     TextParams {
                         font: Some(&font),
-                        font_size: 30,
+                        font_size: (30.0 * scale()) as u16,
                         color: RED,
                         ..Default::default()
                     },
                 );
 
                 // 绘制右上角暂停按钮
+                // #[cfg(not(target_os = "windows"))]
                 draw_pause_button(&font);
             }
         }

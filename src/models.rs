@@ -2,6 +2,7 @@
 //! 定义游戏中使用的各种实体结构和状态枚举
 
 use crate::constants::{BULLET_H, BULLET_W};
+use crate::utils::{s, scale};
 
 /// 基础实体结构，用于表示游戏中的基本对象（如子弹）
 #[derive(Copy, Clone)]
@@ -14,7 +15,7 @@ pub struct Entity {
 }
 
 impl Entity {
-    /// 初始化基础实体对象
+    /// 初始化基础实体对象（子弹尺寸会在激活时由调用方设置）
     pub const fn new() -> Self {
         Self {
             active: false,
@@ -45,21 +46,21 @@ pub enum EnemyType {
 }
 
 impl EnemyType {
-    /// 获取该类型的配置信息
+    /// 获取该类型的配置信息（已缩放到当前屏幕尺寸）
     pub fn get_config(&self) -> EnemyConfig {
         match self {
             EnemyType::Minion => EnemyConfig {
-                w: 100.0,
-                h: 100.0,
+                w: s(100.0),
+                h: s(100.0),
                 hp: 2,
-                speed: 250.0,
+                speed: scale() * 250.0,
                 score_value: 10,
             },
             EnemyType::Elite => EnemyConfig {
-                w: 150.0,
-                h: 150.0,
+                w: s(150.0),
+                h: s(150.0),
                 hp: 5,
-                speed: 150.0,
+                speed: scale() * 150.0,
                 score_value: 50,
             },
         }
