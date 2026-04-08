@@ -58,8 +58,12 @@ async fn main() {
         enemy_textures.len()
     );
 
+    // 获取建议的初始 UI 缩放比例
+    let initial_ui_scale = get_recommended_ui_scale();
+    let mut settings = GameSettings::new(initial_ui_scale);
+
     // 初始化缩放上下文（后续每帧重新构造以响应设置变化）
-    let sc = Scale::new(1.0);
+    let sc = Scale::new(settings.ui_scale);
     let mut player = Player {
         x: screen_width() / 2.0 - sc.s(PLAYER_W) / 2.0,
         y: screen_height() - sc.s(PLAYER_H) - sc.s(20.0),
@@ -81,7 +85,6 @@ async fn main() {
     let mut enemy_spawn_timer = 0.0;
     let mut game_state = GameState::MainMenu;
     let mut previous_state = GameState::MainMenu;
-    let mut settings = GameSettings::new();
 
     play_sound(
         &bgm,

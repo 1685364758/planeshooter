@@ -162,11 +162,11 @@ pub struct GameSettings {
 }
 
 impl GameSettings {
-    pub fn new() -> Self {
+    pub fn new(ui_scale: f32) -> Self {
         Self {
             master_volume: 1.0,
             bgm_volume: 0.5,
-            ui_scale: 1.0,
+            ui_scale,
         }
     }
 

@@ -6,19 +6,27 @@ use macroquad::window::screen_width;
 
 use crate::constants::DESIGN_WIDTH;
 
-/// Android 平台默认缩放修正因子
-/// Android 设备通常 DPI 较高，需要额外放大以保持可读性
-#[cfg(target_os = "android")]
-pub const DEFAULT_PLATFORM_SCALE: f32 = 1.3;
-#[cfg(not(target_os = "android"))]
-pub const DEFAULT_PLATFORM_SCALE: f32 = 1.0;
+/// 获取当前设备建议的 UI 初始缩放比例
+/// 使用系统提供的 DPI 缩放因子 (dpi_scale) 进行温和补偿
+pub fn get_recommended_ui_scale() -> f32 {
+    // macroquad 底层使用 miniquad，其 window 模块提供了 dpi_scale
+    let sys_scale: f32 = macroquad::miniquad::window::dpi_scale();
+
+    // 由于 factor 已经包含了 screen_width / DESIGN_WIDTH 的适配，
+    // 此处的 ui_scale 仅作为针对“物理密度”的可读性补偿。
+    // 我们采用温和公式：1.0 系统缩放对应 1.0；3.0 系统缩放（常见手机）对应 1.5
+    let recommended = 1.0 + (sys_scale - 1.0) * 0.25;
+
+    // 限制在常量定义的范围内
+    recommended.clamp(crate::constants::UI_SCALE_MIN, crate::constants::UI_SCALE_MAX)
+}
 
 /// 缩放配置，每帧构造一次
 ///
 /// 封装了屏幕缩放因子，避免每帧重复计算。
 /// `ui_scale` 可由设置界面动态调整，下一帧生效。
 pub struct Scale {
-    /// 实际缩放倍率 = screen_width / DESIGN_WIDTH * platform_scale * ui_scale
+    /// 实际缩放倍率 = screen_width / DESIGN_WIDTH * ui_scale
     factor: f32,
     /// 用户可调节的 UI 缩放乘数（来自设置界面）
     #[allow(dead_code)]
@@ -28,7 +36,7 @@ pub struct Scale {
 impl Scale {
     /// 根据当前屏幕尺寸和用户设置构造缩放上下文
     pub fn new(ui_scale: f32) -> Self {
-        let factor = screen_width() / DESIGN_WIDTH * DEFAULT_PLATFORM_SCALE * ui_scale;
+        let factor = screen_width() / DESIGN_WIDTH * ui_scale;
         Self { factor, ui_scale }
     }
 
