@@ -54,3 +54,11 @@ pub const SLIDER_HEIGHT: f32 = 20.0;
 pub const PAUSE_BTN_SIZE: f32 = 50.0;
 /// 暂停按钮距右边距
 pub const PAUSE_BTN_MARGIN: f32 = 15.0;
+
+/// 背景滚动速度（像素/秒，基于 DESIGN_WIDTH）
+pub const BG_SCROLL_SPEED: f32 = 100.0;
+
+/// 界面缩放最小值
+pub const UI_SCALE_MIN: f32 = 0.5;
+/// 界面缩放最大值
+pub const UI_SCALE_MAX: f32 = 2.0;

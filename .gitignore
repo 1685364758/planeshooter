@@ -2,6 +2,7 @@
 /assets
 /_release
 /.vscode
+/.codebuddy
 *.ps1
 *.ico
 GEMINI.md

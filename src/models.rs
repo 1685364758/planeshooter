@@ -1,8 +1,7 @@
 //! 游戏模型模块
 //! 定义游戏中使用的各种实体结构和状态枚举
 
-use crate::constants::{BULLET_H, BULLET_W};
-use crate::utils::{s, scale};
+use crate::utils::Scale;
 
 /// 基础实体结构，用于表示游戏中的基本对象（如子弹）
 #[derive(Copy, Clone)]
@@ -15,14 +14,14 @@ pub struct Entity {
 }
 
 impl Entity {
-    /// 初始化基础实体对象（子弹尺寸会在激活时由调用方设置）
+    /// 初始化基础实体对象（尺寸在激活时由调用方设置）
     pub const fn new() -> Self {
         Self {
             active: false,
             x: 0.0,
             y: 0.0,
-            w: BULLET_W,
-            h: BULLET_H,
+            w: 0.0,
+            h: 0.0,
         }
     }
 }
@@ -47,20 +46,20 @@ pub enum EnemyType {
 
 impl EnemyType {
     /// 获取该类型的配置信息（已缩放到当前屏幕尺寸）
-    pub fn get_config(&self) -> EnemyConfig {
+    pub fn get_config(&self, sc: &Scale) -> EnemyConfig {
         match self {
             EnemyType::Minion => EnemyConfig {
-                w: s(100.0),
-                h: s(100.0),
+                w: sc.s(100.0),
+                h: sc.s(100.0),
                 hp: 2,
-                speed: scale() * 250.0,
+                speed: sc.factor() * 250.0,
                 score_value: 10,
             },
             EnemyType::Elite => EnemyConfig {
-                w: s(150.0),
-                h: s(150.0),
+                w: sc.s(150.0),
+                h: sc.s(150.0),
                 hp: 5,
-                speed: scale() * 150.0,
+                speed: sc.factor() * 150.0,
                 score_value: 50,
             },
         }
@@ -108,8 +107,8 @@ impl Enemy {
     }
 
     /// 在指定位置以指定类型重生/初始化敌人
-    pub fn spawn(&mut self, x: f32, y: f32, enemy_type: EnemyType) {
-        let config = enemy_type.get_config();
+    pub fn spawn(&mut self, x: f32, y: f32, enemy_type: EnemyType, sc: &Scale) {
+        let config = enemy_type.get_config(sc);
         self.active = true;
         self.x = x;
         self.y = y;
@@ -158,6 +157,8 @@ pub struct GameSettings {
     pub master_volume: f32,
     /// BGM音量 (0.0 - 1.0)
     pub bgm_volume: f32,
+    /// 界面缩放倍率 (UI_SCALE_MIN ~ UI_SCALE_MAX)
+    pub ui_scale: f32,
 }
 
 impl GameSettings {
@@ -165,6 +166,7 @@ impl GameSettings {
         Self {
             master_volume: 1.0,
             bgm_volume: 0.5,
+            ui_scale: 1.0,
         }
     }
 

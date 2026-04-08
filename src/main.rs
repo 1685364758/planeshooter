@@ -11,7 +11,7 @@ mod utils;
 
 use constants::*;
 use models::*;
-use ui::*;
+use ui::Ui;
 use utils::*;
 
 /// 窗口配置函数
@@ -58,11 +58,13 @@ async fn main() {
         enemy_textures.len()
     );
 
+    // 初始化缩放上下文（后续每帧重新构造以响应设置变化）
+    let sc = Scale::new(1.0);
     let mut player = Player {
-        x: screen_width() / 2.0 - s(PLAYER_W) / 2.0,
-        y: screen_height() - s(PLAYER_H) - s(20.0),
-        w: s(PLAYER_W),
-        h: s(PLAYER_H),
+        x: screen_width() / 2.0 - sc.s(PLAYER_W) / 2.0,
+        y: screen_height() - sc.s(PLAYER_H) - sc.s(20.0),
+        w: sc.s(PLAYER_W),
+        h: sc.s(PLAYER_H),
         hp: 3,
         invincible_timer: 0.0,
         fire_cooldown: 0.0,
@@ -91,20 +93,32 @@ async fn main() {
 
     loop {
         let dt = get_frame_time();
-        bg_scroll_y = (bg_scroll_y + scale() * 100.0 * dt) % bg_h;
+
+        // 每帧构造一次缩放上下文，避免重复计算
+        let sc = Scale::new(settings.ui_scale);
+        let ui = Ui::new(&sc, &font);
+
+        bg_scroll_y = (bg_scroll_y + sc.factor() * BG_SCROLL_SPEED * dt) % bg_h;
         let mut is_game_over = false;
 
         match game_state {
             GameState::MainMenu => {
                 if is_mouse_button_pressed(MouseButton::Left) {
-                    let button_x = (screen_width() - s(MENU_BUTTON_WIDTH)) / 2.0;
+                    let button_x = (screen_width() - sc.s(MENU_BUTTON_WIDTH)) / 2.0;
                     let start_y = screen_height() * 0.45;
 
                     // 开始游戏
-                    if is_mouse_in_rect(button_x, start_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT)) {
+                    if is_mouse_in_rect(
+                        button_x,
+                        start_y,
+                        sc.s(MENU_BUTTON_WIDTH),
+                        sc.s(MENU_BUTTON_HEIGHT),
+                    ) {
                         game_state = GameState::Playing;
                         player.hp = 3;
                         score = 0;
+                        player.w = sc.s(PLAYER_W);
+                        player.h = sc.s(PLAYER_H);
                         for e in enemies.iter_mut() {
                             e.active = false;
                         }
@@ -112,39 +126,55 @@ async fn main() {
                             b.active = false;
                         }
                         player.x = screen_width() / 2.0 - player.w / 2.0;
-                        player.y = screen_height() - player.h - s(20.0);
+                        player.y = screen_height() - player.h - sc.s(20.0);
                     }
 
                     // 游戏设置
-                    let settings_y = start_y + s(MENU_BUTTON_HEIGHT) + s(MENU_BUTTON_SPACING);
-                    if is_mouse_in_rect(button_x, settings_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT))
-                    {
+                    let settings_y = start_y + sc.s(MENU_BUTTON_HEIGHT) + sc.s(MENU_BUTTON_SPACING);
+                    if is_mouse_in_rect(
+                        button_x,
+                        settings_y,
+                        sc.s(MENU_BUTTON_WIDTH),
+                        sc.s(MENU_BUTTON_HEIGHT),
+                    ) {
                         previous_state = GameState::MainMenu;
                         game_state = GameState::Settings;
                     }
 
                     // 退出游戏
-                    let quit_y = settings_y + s(MENU_BUTTON_HEIGHT) + s(MENU_BUTTON_SPACING);
-                    if is_mouse_in_rect(button_x, quit_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT)) {
+                    let quit_y = settings_y + sc.s(MENU_BUTTON_HEIGHT) + sc.s(MENU_BUTTON_SPACING);
+                    if is_mouse_in_rect(
+                        button_x,
+                        quit_y,
+                        sc.s(MENU_BUTTON_WIDTH),
+                        sc.s(MENU_BUTTON_HEIGHT),
+                    ) {
                         std::process::exit(0);
                     }
                 }
 
                 clear_background(BLACK);
-                draw_main_menu(&font, &bg_tex, bg_scroll_y);
+                ui.draw_main_menu(&bg_tex, bg_scroll_y);
             }
 
             GameState::GameOver => {
                 if is_mouse_button_pressed(MouseButton::Left) {
-                    let menu_x = (screen_width() - s(PAUSE_MENU_WIDTH)) / 2.0;
-                    let menu_y = (screen_height() - s(PAUSE_MENU_HEIGHT)) / 2.0;
-                    let button_x = menu_x + (s(PAUSE_MENU_WIDTH) - s(MENU_BUTTON_WIDTH)) / 2.0;
-                    let restart_y = menu_y + s(110.0);
-                    if is_mouse_in_rect(button_x, restart_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT))
-                    {
+                    let menu_x = (screen_width() - sc.s(PAUSE_MENU_WIDTH)) / 2.0;
+                    let menu_y = (screen_height() - sc.s(PAUSE_MENU_HEIGHT)) / 2.0;
+                    let button_x =
+                        menu_x + (sc.s(PAUSE_MENU_WIDTH) - sc.s(MENU_BUTTON_WIDTH)) / 2.0;
+                    let restart_y = menu_y + sc.s(110.0);
+                    if is_mouse_in_rect(
+                        button_x,
+                        restart_y,
+                        sc.s(MENU_BUTTON_WIDTH),
+                        sc.s(MENU_BUTTON_HEIGHT),
+                    ) {
                         game_state = GameState::Playing;
                         player.hp = 3;
                         score = 0;
+                        player.w = sc.s(PLAYER_W);
+                        player.h = sc.s(PLAYER_H);
                         for e in enemies.iter_mut() {
                             e.active = false;
                         }
@@ -152,17 +182,21 @@ async fn main() {
                             b.active = false;
                         }
                         player.x = screen_width() / 2.0 - player.w / 2.0;
-                        player.y = screen_height() - player.h - s(20.0);
+                        player.y = screen_height() - player.h - sc.s(20.0);
                     }
-                    let menu_y_btn = restart_y + s(MENU_BUTTON_HEIGHT) + s(10.0);
-                    if is_mouse_in_rect(button_x, menu_y_btn, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT))
-                    {
+                    let menu_y_btn = restart_y + sc.s(MENU_BUTTON_HEIGHT) + sc.s(10.0);
+                    if is_mouse_in_rect(
+                        button_x,
+                        menu_y_btn,
+                        sc.s(MENU_BUTTON_WIDTH),
+                        sc.s(MENU_BUTTON_HEIGHT),
+                    ) {
                         game_state = GameState::MainMenu;
                     }
                 }
 
                 clear_background(BLACK);
-                draw_game_over_menu(score, &font, &bg_tex, bg_scroll_y);
+                ui.draw_game_over_menu(score, &bg_tex, bg_scroll_y);
             }
 
             GameState::Paused => {
@@ -170,32 +204,45 @@ async fn main() {
                     game_state = GameState::Playing;
                 }
                 if is_mouse_button_pressed(MouseButton::Left) {
-                    let menu_x = (screen_width() - s(PAUSE_MENU_WIDTH)) / 2.0;
-                    let menu_y = (screen_height() - s(PAUSE_MENU_HEIGHT)) / 2.0;
-                    let button_x = menu_x + (s(PAUSE_MENU_WIDTH) - s(MENU_BUTTON_WIDTH)) / 2.0;
+                    let menu_x = (screen_width() - sc.s(PAUSE_MENU_WIDTH)) / 2.0;
+                    let menu_y = (screen_height() - sc.s(PAUSE_MENU_HEIGHT)) / 2.0;
+                    let button_x =
+                        menu_x + (sc.s(PAUSE_MENU_WIDTH) - sc.s(MENU_BUTTON_WIDTH)) / 2.0;
 
-                    let continue_y = menu_y + s(80.0);
-                    if is_mouse_in_rect(button_x, continue_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT))
-                    {
+                    let continue_y = menu_y + sc.s(80.0);
+                    if is_mouse_in_rect(
+                        button_x,
+                        continue_y,
+                        sc.s(MENU_BUTTON_WIDTH),
+                        sc.s(MENU_BUTTON_HEIGHT),
+                    ) {
                         game_state = GameState::Playing;
                     }
 
-                    let settings_y = continue_y + s(MENU_BUTTON_HEIGHT) + s(10.0);
-                    if is_mouse_in_rect(button_x, settings_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT))
-                    {
+                    let settings_y = continue_y + sc.s(MENU_BUTTON_HEIGHT) + sc.s(10.0);
+                    if is_mouse_in_rect(
+                        button_x,
+                        settings_y,
+                        sc.s(MENU_BUTTON_WIDTH),
+                        sc.s(MENU_BUTTON_HEIGHT),
+                    ) {
                         previous_state = GameState::Paused;
                         game_state = GameState::Settings;
                     }
 
-                    let menu_y_btn = settings_y + s(MENU_BUTTON_HEIGHT) + s(10.0);
-                    if is_mouse_in_rect(button_x, menu_y_btn, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT))
-                    {
+                    let menu_y_btn = settings_y + sc.s(MENU_BUTTON_HEIGHT) + sc.s(10.0);
+                    if is_mouse_in_rect(
+                        button_x,
+                        menu_y_btn,
+                        sc.s(MENU_BUTTON_WIDTH),
+                        sc.s(MENU_BUTTON_HEIGHT),
+                    ) {
                         game_state = GameState::MainMenu;
                     }
                 }
 
                 clear_background(BLACK);
-                draw_pause_menu(&font, &bg_tex, bg_scroll_y);
+                ui.draw_pause_menu(&bg_tex, bg_scroll_y);
             }
 
             GameState::Settings => {
@@ -204,16 +251,21 @@ async fn main() {
                 }
 
                 if is_mouse_button_pressed(MouseButton::Left) {
-                    let menu_y = (screen_height() - s(SETTINGS_MENU_HEIGHT)) / 2.0;
-                    let button_x = (screen_width() - s(MENU_BUTTON_WIDTH)) / 2.0;
-                    let back_y = menu_y + s(260.0);
-                    if is_mouse_in_rect(button_x, back_y, s(MENU_BUTTON_WIDTH), s(MENU_BUTTON_HEIGHT)) {
+                    let menu_y = (screen_height() - sc.s(SETTINGS_MENU_HEIGHT)) / 2.0;
+                    let button_x = (screen_width() - sc.s(MENU_BUTTON_WIDTH)) / 2.0;
+                    let back_y = menu_y + sc.s(330.0);
+                    if is_mouse_in_rect(
+                        button_x,
+                        back_y,
+                        sc.s(MENU_BUTTON_WIDTH),
+                        sc.s(MENU_BUTTON_HEIGHT),
+                    ) {
                         game_state = previous_state;
                     }
                 }
 
                 clear_background(BLACK);
-                if draw_settings_menu(&mut settings, &font, &bg_tex, bg_scroll_y) {
+                if ui.draw_settings_menu(&mut settings, &bg_tex, bg_scroll_y) {
                     // 如果设置发生改变，同步更新音量
                     macroquad::audio::set_sound_volume(&bgm, settings.get_actual_bgm_volume());
                 }
@@ -226,9 +278,9 @@ async fn main() {
 
                 // 暂停按钮点击检测（支持触屏）
                 if is_mouse_button_pressed(MouseButton::Left) {
-                    let btn_x = screen_width() - s(PAUSE_BTN_SIZE) - s(PAUSE_BTN_MARGIN);
-                    let btn_y = s(PAUSE_BTN_MARGIN);
-                    if is_mouse_in_rect(btn_x, btn_y, s(PAUSE_BTN_SIZE), s(PAUSE_BTN_SIZE)) {
+                    let btn_x = screen_width() - sc.s(PAUSE_BTN_SIZE) - sc.s(PAUSE_BTN_MARGIN);
+                    let btn_y = sc.s(PAUSE_BTN_MARGIN);
+                    if is_mouse_in_rect(btn_x, btn_y, sc.s(PAUSE_BTN_SIZE), sc.s(PAUSE_BTN_SIZE)) {
                         game_state = GameState::Paused;
                     }
                 }
@@ -239,16 +291,16 @@ async fn main() {
                 let mut dy = 0.0;
 
                 if is_key_down(KeyCode::W) {
-                    dy -= scale() * PLAYER_SPEED * dt;
+                    dy -= sc.factor() * PLAYER_SPEED * dt;
                 }
                 if is_key_down(KeyCode::S) {
-                    dy += scale() * PLAYER_SPEED * dt;
+                    dy += sc.factor() * PLAYER_SPEED * dt;
                 }
                 if is_key_down(KeyCode::A) {
-                    dx -= scale() * PLAYER_SPEED * dt;
+                    dx -= sc.factor() * PLAYER_SPEED * dt;
                 }
                 if is_key_down(KeyCode::D) {
-                    dx += scale() * PLAYER_SPEED * dt;
+                    dx += sc.factor() * PLAYER_SPEED * dt;
                 }
 
                 // 触摸/鼠标拖拽控制 - 只有在点击飞机时才能拖拽
@@ -291,8 +343,8 @@ async fn main() {
                     for bullet in bullets.iter_mut() {
                         if !bullet.active {
                             bullet.active = true;
-                            bullet.w = s(BULLET_W);
-                            bullet.h = s(BULLET_H);
+                            bullet.w = sc.s(BULLET_W);
+                            bullet.h = sc.s(BULLET_H);
                             bullet.x = player.x + player.w / 2.0 - bullet.w / 2.0;
                             bullet.y = player.y;
                             player.fire_cooldown = FIRE_RATE;
@@ -303,7 +355,7 @@ async fn main() {
 
                 for bullet in bullets.iter_mut() {
                     if bullet.active {
-                        bullet.y -= scale() * BULLET_SPEED * dt;
+                        bullet.y -= sc.factor() * BULLET_SPEED * dt;
                         if bullet.y < -bullet.h {
                             bullet.active = false;
                         }
@@ -319,10 +371,10 @@ async fn main() {
                             } else {
                                 EnemyType::Minion
                             };
-                            let spawn_x =
-                                rand::gen_range(0.0, screen_width() - enemy_type.get_config().w);
-                            let spawn_y = -enemy_type.get_config().h;
-                            enemy.spawn(spawn_x, spawn_y, enemy_type);
+                            let config = enemy_type.get_config(&sc);
+                            let spawn_x = rand::gen_range(0.0, screen_width() - config.w);
+                            let spawn_y = -config.h;
+                            enemy.spawn(spawn_x, spawn_y, enemy_type, &sc);
                             enemy_spawn_timer = rand::gen_range(0.5, 1.5);
                             break;
                         }
@@ -375,7 +427,7 @@ async fn main() {
 
                 // 渲染
                 clear_background(BLACK);
-                draw_scrolling_background(&bg_tex, bg_scroll_y);
+                ui.draw_scrolling_background(&bg_tex, bg_scroll_y);
 
                 for enemy in enemies.iter() {
                     if enemy.active {
@@ -391,7 +443,7 @@ async fn main() {
                                 },
                             );
                         }
-                        draw_enemy_health_bar(enemy.x, enemy.y, enemy.w, enemy.hp, enemy.max_hp);
+                        ui.draw_enemy_health_bar(enemy.x, enemy.y, enemy.w, enemy.hp, enemy.max_hp);
                     }
                 }
 
@@ -428,30 +480,29 @@ async fn main() {
 
                 draw_text_ex(
                     &format!("分数: {}", score),
-                    s(10.0),
-                    s(30.0),
+                    sc.s(10.0),
+                    sc.s(30.0),
                     TextParams {
                         font: Some(&font),
-                        font_size: (30.0 * scale()) as u16,
+                        font_size: sc.font_size(30.0),
                         color: YELLOW,
                         ..Default::default()
                     },
                 );
                 draw_text_ex(
                     &format!("生命: {}", player.hp),
-                    s(10.0),
-                    s(60.0),
+                    sc.s(10.0),
+                    sc.s(60.0),
                     TextParams {
                         font: Some(&font),
-                        font_size: (30.0 * scale()) as u16,
+                        font_size: sc.font_size(30.0),
                         color: RED,
                         ..Default::default()
                     },
                 );
 
                 // 绘制右上角暂停按钮
-                // #[cfg(not(target_os = "windows"))]
-                draw_pause_button(&font);
+                ui.draw_pause_button();
             }
         }
         next_frame().await

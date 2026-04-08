@@ -6,18 +6,46 @@ use macroquad::window::screen_width;
 
 use crate::constants::DESIGN_WIDTH;
 
-/// 全局缩放倍率，基于当前屏幕宽度与设计宽度的比值
-pub fn scale() -> f32 {
-    #[cfg(target_os = "android")]
-    return (screen_width() / DESIGN_WIDTH) * 1.3;
+/// Android 平台默认缩放修正因子
+/// Android 设备通常 DPI 较高，需要额外放大以保持可读性
+#[cfg(target_os = "android")]
+pub const DEFAULT_PLATFORM_SCALE: f32 = 1.3;
+#[cfg(not(target_os = "android"))]
+pub const DEFAULT_PLATFORM_SCALE: f32 = 1.0;
 
-    #[cfg(not(target_os = "android"))]
-    return screen_width() / DESIGN_WIDTH;
+/// 缩放配置，每帧构造一次
+///
+/// 封装了屏幕缩放因子，避免每帧重复计算。
+/// `ui_scale` 可由设置界面动态调整，下一帧生效。
+pub struct Scale {
+    /// 实际缩放倍率 = screen_width / DESIGN_WIDTH * platform_scale * ui_scale
+    factor: f32,
+    /// 用户可调节的 UI 缩放乘数（来自设置界面）
+    #[allow(dead_code)]
+    ui_scale: f32,
 }
 
-/// 将设计像素值缩放到实际屏幕像素值
-pub fn s(v: f32) -> f32 {
-    v * scale()
+impl Scale {
+    /// 根据当前屏幕尺寸和用户设置构造缩放上下文
+    pub fn new(ui_scale: f32) -> Self {
+        let factor = screen_width() / DESIGN_WIDTH * DEFAULT_PLATFORM_SCALE * ui_scale;
+        Self { factor, ui_scale }
+    }
+
+    /// 将设计像素值转换为实际屏幕像素值
+    pub fn s(&self, v: f32) -> f32 {
+        v * self.factor
+    }
+
+    /// 将设计字号转换为实际字号
+    pub fn font_size(&self, design_size: f32) -> u16 {
+        (design_size * self.factor) as u16
+    }
+
+    /// 获取原始缩放倍率（用于速度等需要直接乘的场景）
+    pub fn factor(&self) -> f32 {
+        self.factor
+    }
 }
 
 /// 矩形碰撞检测函数
