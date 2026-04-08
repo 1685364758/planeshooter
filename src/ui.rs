@@ -417,6 +417,32 @@ pub fn draw_game_over_menu(score: i32, font: &Font, bg_tex: &Texture2D, bg_scrol
     );
 }
 
+/// 绘制右上角暂停按钮
+pub fn draw_pause_button(font: &Font) {
+    let pause_btn_x = screen_width() - PAUSE_BTN_SIZE - PAUSE_BTN_MARGIN;
+    let pause_btn_y = PAUSE_BTN_MARGIN;
+    draw_rectangle(
+        pause_btn_x,
+        pause_btn_y,
+        PAUSE_BTN_SIZE,
+        PAUSE_BTN_SIZE,
+        Color::new(0.0, 0.0, 0.0, 0.5),
+    );
+    let pause_text = "⏸";
+    let pause_dim = measure_text(pause_text, Some(font), 30, 1.0);
+    draw_text_ex(
+        pause_text,
+        pause_btn_x + (PAUSE_BTN_SIZE - pause_dim.width) / 2.0,
+        pause_btn_y + (PAUSE_BTN_SIZE - 30.0) / 2.0 + 30.0 * 0.7,
+        TextParams {
+            font: Some(font),
+            font_size: 30,
+            color: WHITE,
+            ..Default::default()
+        },
+    );
+}
+
 /// 绘制敌人血条
 pub fn draw_enemy_health_bar(
     enemy_x: f32,

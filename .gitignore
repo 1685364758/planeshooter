@@ -3,6 +3,7 @@
 /_release
 /.vscode
 *.ps1
+*.ico
 GEMINI.md
 
 release.keystore

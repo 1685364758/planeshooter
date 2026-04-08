@@ -46,3 +46,8 @@ pub const MENU_BUTTON_SPACING: f32 = 20.0;
 pub const SLIDER_WIDTH: f32 = 250.0;
 /// 滑动条高度
 pub const SLIDER_HEIGHT: f32 = 20.0;
+
+/// 暂停按钮大小
+pub const PAUSE_BTN_SIZE: f32 = 50.0;
+/// 暂停按钮距右边距
+pub const PAUSE_BTN_MARGIN: f32 = 15.0;

@@ -65,6 +65,9 @@ async fn main() {
         hp: 3,
         invincible_timer: 0.0,
         fire_cooldown: 0.0,
+        is_dragging: false,
+        drag_offset_x: 0.0,
+        drag_offset_y: 0.0,
     };
 
     let mut bullets = [Entity::new(); MAX_BULLETS];
@@ -220,11 +223,20 @@ async fn main() {
                     game_state = GameState::Paused;
                 }
 
+                // 暂停按钮点击检测（支持触屏）
+                if is_mouse_button_pressed(MouseButton::Left) {
+                    let btn_x = screen_width() - PAUSE_BTN_SIZE - PAUSE_BTN_MARGIN;
+                    let btn_y = PAUSE_BTN_MARGIN;
+                    if is_mouse_in_rect(btn_x, btn_y, PAUSE_BTN_SIZE, PAUSE_BTN_SIZE) {
+                        game_state = GameState::Paused;
+                    }
+                }
+
                 // 状态更新 - 支持键盘和触摸/鼠标拖拽
                 // 键盘控制
                 let mut dx = 0.0;
                 let mut dy = 0.0;
-                
+
                 if is_key_down(KeyCode::W) {
                     dy -= PLAYER_SPEED * dt;
                 }
@@ -237,24 +249,32 @@ async fn main() {
                 if is_key_down(KeyCode::D) {
                     dx += PLAYER_SPEED * dt;
                 }
-                
-                // 触摸/鼠标拖拽控制
-                  if is_mouse_button_down(MouseButton::Left) {
-                      let (mouse_x, mouse_y) = mouse_position();
-                      
-                      // 直接设置玩家位置到鼠标位置（减去飞机尺寸的一半以对齐中心）
-                      let target_x = mouse_x - player.w / 2.0;
-                      let target_y = mouse_y - player.h / 2.0;
-                      
-                      // 直接移动到目标位置，无速度限制
-                      dx = target_x - player.x;
-                      dy = target_y - player.y;
-                  }
-                
+
+                // 触摸/鼠标拖拽控制 - 只有在点击飞机时才能拖拽
+                if is_mouse_button_down(MouseButton::Left) {
+                    let (mouse_x, mouse_y) = mouse_position();
+                    if player.is_dragging
+                        || (mouse_x >= player.x
+                            && mouse_x <= player.x + player.w
+                            && mouse_y >= player.y
+                            && mouse_y <= player.y + player.h)
+                    {
+                        if !player.is_dragging {
+                            player.drag_offset_x = mouse_x - player.x;
+                            player.drag_offset_y = mouse_y - player.y;
+                            player.is_dragging = true;
+                        }
+                        dx = mouse_x - player.drag_offset_x - player.x;
+                        dy = mouse_y - player.drag_offset_y - player.y;
+                    }
+                } else {
+                    player.is_dragging = false;
+                }
+
                 // 应用移动
                 player.x += dx;
                 player.y += dy;
-                
+
                 // 边界检查
                 player.x = player.x.clamp(0.0, screen_width() - player.w);
                 player.y = player.y.clamp(0.0, screen_height() - player.h);
@@ -425,6 +445,9 @@ async fn main() {
                         ..Default::default()
                     },
                 );
+
+                // 绘制右上角暂停按钮
+                draw_pause_button(&font);
             }
         }
         next_frame().await

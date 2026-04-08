@@ -14,14 +14,14 @@ fn main() {
         res.set("LegalCopyright", "Copyright (C) 2026 Heob8r"); // 版权
 
         // 💡 额外福利：如果你想给 exe 加个图标，只需把 .ico 文件放在项目根目录，然后取消下面这行的注释
-        // res.set_icon("your_icon.ico");
+        res.set_icon("icon.ico");
 
         // 编译并将资源附加到 exe
         res.compile().unwrap();
     }
 }
 
-#[cfg(not(windows))]
-fn main() {
-    // 非 Windows 系统不执行此操作
-}
+// #[cfg(not(windows))]
+// fn main() {
+//     // 非 Windows 系统不执行此操作
+// }

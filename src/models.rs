@@ -131,6 +131,9 @@ pub struct Player {
     pub hp: i32,
     pub invincible_timer: f32,
     pub fire_cooldown: f32,
+    pub is_dragging: bool,
+    pub drag_offset_x: f32,
+    pub drag_offset_y: f32,
 }
 
 /// 游戏状态枚举
