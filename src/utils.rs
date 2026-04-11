@@ -18,7 +18,10 @@ pub fn get_recommended_ui_scale() -> f32 {
     let recommended = 1.0 + (sys_scale - 1.0) * 0.25;
 
     // 限制在常量定义的范围内
-    recommended.clamp(crate::constants::UI_SCALE_MIN, crate::constants::UI_SCALE_MAX)
+    recommended.clamp(
+        crate::constants::UI_SCALE_MIN,
+        crate::constants::UI_SCALE_MAX,
+    )
 }
 
 /// 缩放配置，每帧构造一次

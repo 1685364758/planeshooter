@@ -47,7 +47,7 @@ async fn main() {
     }
 
     // 加载自定义中文字体
-    let font = load_ttf_font("unifont.otf").await.unwrap();
+    let font = load_ttf_font("unifont_sub.otf").await.unwrap();
 
     let bg_h = bg_tex.height().max(10.0);
 
