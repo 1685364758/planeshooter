@@ -7,55 +7,53 @@ use macroquad::window::screen_width;
 use crate::constants::DESIGN_WIDTH;
 
 /// 获取当前设备建议的 UI 初始缩放比例
-/// 使用系统提供的 DPI 缩放因子 (dpi_scale) 进行温和补偿
 pub fn get_recommended_ui_scale() -> f32 {
-    // macroquad 底层使用 miniquad，其 window 模块提供了 dpi_scale
     let sys_scale: f32 = macroquad::miniquad::window::dpi_scale();
-
-    // 由于 factor 已经包含了 screen_width / DESIGN_WIDTH 的适配，
-    // 此处的 ui_scale 仅作为针对“物理密度”的可读性补偿。
-    // 我们采用温和公式：1.0 系统缩放对应 1.0；3.0 系统缩放（常见手机）对应 1.5
     let recommended = 1.0 + (sys_scale - 1.0) * 0.25;
-
-    // 限制在常量定义的范围内
     recommended.clamp(
         crate::constants::UI_SCALE_MIN,
         crate::constants::UI_SCALE_MAX,
     )
 }
 
-/// 缩放配置，每帧构造一次
+/// 缩放上下文，每帧构造一次
 ///
-/// 封装了屏幕缩放因子，避免每帧重复计算。
-/// `ui_scale` 可由设置界面动态调整，下一帧生效。
+/// 封装了物理适配缩放和 UI 自定义缩放。
 pub struct Scale {
-    /// 实际缩放倍率 = screen_width / DESIGN_WIDTH * ui_scale
-    factor: f32,
-    /// 用户可调节的 UI 缩放乘数（来自设置界面）
-    #[allow(dead_code)]
-    ui_scale: f32,
+    /// 基础游戏缩放（物理、实体大小适配）
+    game_factor: f32,
+    /// 最终 UI 缩放（游戏缩放 * 用户设置缩放）
+    ui_factor: f32,
 }
 
 impl Scale {
-    /// 根据当前屏幕尺寸和用户设置构造缩放上下文
-    pub fn new(ui_scale: f32) -> Self {
-        let factor = screen_width() / DESIGN_WIDTH * ui_scale;
-        Self { factor, ui_scale }
+    pub fn new(ui_scale_setting: f32) -> Self {
+        let game_factor = screen_width() / DESIGN_WIDTH;
+        let ui_factor = game_factor * ui_scale_setting;
+        Self {
+            game_factor,
+            ui_factor,
+        }
     }
 
-    /// 将设计像素值转换为实际屏幕像素值
-    pub fn s(&self, v: f32) -> f32 {
-        v * self.factor
+    /// 游戏逻辑缩放（物理、实体大小）：不随用户设置改变，仅随窗口适配
+    pub fn gs(&self, v: f32) -> f32 {
+        v * self.game_factor
     }
 
-    /// 将设计字号转换为实际字号
+    /// UI 缩放：随用户设置改变
+    pub fn us(&self, v: f32) -> f32 {
+        v * self.ui_factor
+    }
+
+    /// 获取物理缩放因子（用于速度计算）
+    pub fn game_factor(&self) -> f32 {
+        self.game_factor
+    }
+
+    /// 获取 UI 字号
     pub fn font_size(&self, design_size: f32) -> u16 {
-        (design_size * self.factor) as u16
-    }
-
-    /// 获取原始缩放倍率（用于速度等需要直接乘的场景）
-    pub fn factor(&self) -> f32 {
-        self.factor
+        (design_size * self.ui_factor) as u16
     }
 }
 

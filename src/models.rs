@@ -1,20 +1,24 @@
 //! 游戏模型模块
 //! 定义游戏中使用的各种实体结构和状态枚举
 
-use crate::utils::Scale;
+use macroquad::audio::Sound;
+use macroquad::prelude::*;
+use std::collections::HashMap;
+
+use crate::constants::*;
+use crate::utils::{check_collision, is_mouse_in_rect, Scale};
 
 /// 基础实体结构，用于表示游戏中的基本对象（如子弹）
 #[derive(Copy, Clone)]
 pub struct Entity {
-    pub active: bool, // 实体是否活跃
-    pub x: f32,       // X坐标
-    pub y: f32,       // Y坐标
-    pub w: f32,       // 宽度
-    pub h: f32,       // 高度
+    pub active: bool,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
 }
 
 impl Entity {
-    /// 初始化基础实体对象（尺寸在激活时由调用方设置）
     pub const fn new() -> Self {
         Self {
             active: false,
@@ -26,7 +30,219 @@ impl Entity {
     }
 }
 
-/// 敌人配置结构，用于定义每种敌人类型的固有属性
+/// 资源管理结构
+pub struct Assets {
+    pub bg_tex: Texture2D,
+    pub player_tex: Texture2D,
+    pub bullet_tex: Texture2D,
+    pub enemy_textures: HashMap<EnemyType, Texture2D>,
+    pub bgm: Sound,
+    pub font: Font,
+}
+
+/// 游戏核心引擎
+pub struct Game {
+    pub player: Player,
+    pub bullets: [Entity; MAX_BULLETS],
+    pub enemies: [Enemy; MAX_ENEMIES],
+    pub score: i32,
+    pub bg_scroll_y: f32,
+    pub enemy_spawn_timer: f32,
+    pub state: GameState,
+    pub previous_state: GameState,
+    pub settings: GameSettings,
+}
+
+impl Game {
+    pub fn new(sc: &Scale, initial_ui_scale: f32) -> Self {
+        let settings = GameSettings::new(initial_ui_scale);
+        let player_w = sc.gs(PLAYER_W);
+        let player_h = sc.gs(PLAYER_H);
+
+        Self {
+            player: Player {
+                x: screen_width() / 2.0 - player_w / 2.0,
+                y: screen_height() - player_h - sc.gs(20.0),
+                w: player_w,
+                h: player_h,
+                hp: 3,
+                invincible_timer: 0.0,
+                fire_cooldown: 0.0,
+                is_dragging: false,
+                drag_offset_x: 0.0,
+                drag_offset_y: 0.0,
+            },
+            bullets: [Entity::new(); MAX_BULLETS],
+            enemies: core::array::from_fn(|_| Enemy::new()),
+            score: 0,
+            bg_scroll_y: 0.0,
+            enemy_spawn_timer: 0.0,
+            state: GameState::MainMenu,
+            previous_state: GameState::MainMenu,
+            settings,
+        }
+    }
+
+    /// 重置游戏状态
+    pub fn reset(&mut self, sc: &Scale) {
+        self.player.hp = 3;
+        self.score = 0;
+        self.player.w = sc.gs(PLAYER_W);
+        self.player.h = sc.gs(PLAYER_H);
+        self.player.x = screen_width() / 2.0 - self.player.w / 2.0;
+        self.player.y = screen_height() - self.player.h - sc.gs(20.0);
+        self.player.invincible_timer = 0.0;
+        self.player.fire_cooldown = 0.0;
+
+        for e in self.enemies.iter_mut() {
+            e.active = false;
+        }
+        for b in self.bullets.iter_mut() {
+            b.active = false;
+        }
+    }
+
+    /// 处理游戏逻辑更新
+    pub fn update(&mut self, dt: f32, sc: &Scale) {
+        self.bg_scroll_y += sc.game_factor() * BG_SCROLL_SPEED * dt;
+
+        if self.state != GameState::Playing {
+            return;
+        }
+
+        // 玩家移动逻辑（键盘 + 触摸）
+        let mut dx = 0.0;
+        let mut dy = 0.0;
+
+        if is_key_down(KeyCode::W) {
+            dy -= sc.gs(PLAYER_SPEED) * dt;
+        }
+        if is_key_down(KeyCode::S) {
+            dy += sc.gs(PLAYER_SPEED) * dt;
+        }
+        if is_key_down(KeyCode::A) {
+            dx -= sc.gs(PLAYER_SPEED) * dt;
+        }
+        if is_key_down(KeyCode::D) {
+            dx += sc.gs(PLAYER_SPEED) * dt;
+        }
+
+        if is_mouse_button_down(MouseButton::Left) {
+            let (mouse_x, mouse_y) = mouse_position();
+            if self.player.is_dragging
+                || is_mouse_in_rect(self.player.x, self.player.y, self.player.w, self.player.h)
+            {
+                if !self.player.is_dragging {
+                    self.player.drag_offset_x = mouse_x - self.player.x;
+                    self.player.drag_offset_y = mouse_y - self.player.y;
+                    self.player.is_dragging = true;
+                }
+                dx = mouse_x - self.player.drag_offset_x - self.player.x;
+                dy = mouse_y - self.player.drag_offset_y - self.player.y;
+            }
+        } else {
+            self.player.is_dragging = false;
+        }
+
+        self.player.x = (self.player.x + dx).clamp(0.0, screen_width() - self.player.w);
+        self.player.y = (self.player.y + dy).clamp(0.0, screen_height() - self.player.h);
+
+        if self.player.fire_cooldown > 0.0 {
+            self.player.fire_cooldown -= dt;
+        }
+        if self.player.invincible_timer > 0.0 {
+            self.player.invincible_timer -= dt;
+        }
+
+        // 自动射击
+        if self.player.fire_cooldown <= 0.0 {
+            if let Some(bullet) = self.bullets.iter_mut().find(|b| !b.active) {
+                bullet.active = true;
+                bullet.w = sc.gs(BULLET_W);
+                bullet.h = sc.gs(BULLET_H);
+                bullet.x = self.player.x + self.player.w / 2.0 - bullet.w / 2.0;
+                bullet.y = self.player.y;
+                self.player.fire_cooldown = FIRE_RATE;
+            }
+        }
+
+        // 子弹更新
+        for bullet in self.bullets.iter_mut().filter(|b| b.active) {
+            bullet.y -= sc.gs(BULLET_SPEED) * dt;
+            if bullet.y < -bullet.h {
+                bullet.active = false;
+            }
+        }
+
+        // 敌人生成
+        self.enemy_spawn_timer -= dt;
+        if self.enemy_spawn_timer <= 0.0 {
+            if let Some(enemy) = self.enemies.iter_mut().find(|e| !e.active) {
+                let etype = if rand::gen_range(0, 100) < 20 {
+                    EnemyType::Elite
+                } else {
+                    EnemyType::Minion
+                };
+                let config = etype.get_config(sc);
+                enemy.spawn(
+                    rand::gen_range(0.0, screen_width() - config.w),
+                    -config.h,
+                    etype,
+                    sc,
+                );
+            }
+            self.enemy_spawn_timer = rand::gen_range(0.5, 1.5);
+        }
+
+        // 敌人更新与碰撞检测
+        for enemy in self.enemies.iter_mut().filter(|e| e.active) {
+            enemy.y += enemy.speed * dt;
+            if enemy.y > screen_height() {
+                enemy.active = false;
+                continue;
+            }
+
+            // 子弹击中敌人
+            for bullet in self.bullets.iter_mut().filter(|b| b.active) {
+                if check_collision(
+                    bullet.x, bullet.y, bullet.w, bullet.h, enemy.x, enemy.y, enemy.w, enemy.h,
+                ) {
+                    bullet.active = false;
+                    enemy.hp -= BULLET_DAMAGE;
+                    if enemy.hp <= 0 {
+                        enemy.active = false;
+                        self.score += enemy.score_value;
+                    }
+                    break;
+                }
+            }
+
+            // 敌人撞击玩家
+            if enemy.active
+                && self.player.invincible_timer <= 0.0
+                && check_collision(
+                    self.player.x,
+                    self.player.y,
+                    self.player.w,
+                    self.player.h,
+                    enemy.x,
+                    enemy.y,
+                    enemy.w,
+                    enemy.h,
+                )
+            {
+                enemy.active = false;
+                self.player.hp -= 1;
+                self.player.invincible_timer = INVINCIBLE_TIME;
+                if self.player.hp <= 0 {
+                    self.state = GameState::GameOver;
+                }
+            }
+        }
+    }
+}
+
+/// 敌人配置结构
 pub struct EnemyConfig {
     pub w: f32,
     pub h: f32,
@@ -36,61 +252,49 @@ pub struct EnemyConfig {
 }
 
 /// 敌人类型枚举
-#[derive(Copy, Clone, PartialEq, Eq, Hash)]
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum EnemyType {
-    /// 普通小怪
     Minion,
-    /// 精英敌人
     Elite,
 }
 
 impl EnemyType {
-    /// 获取该类型的配置信息（已缩放到当前屏幕尺寸）
     pub fn get_config(&self, sc: &Scale) -> EnemyConfig {
         match self {
             EnemyType::Minion => EnemyConfig {
-                w: sc.s(100.0),
-                h: sc.s(100.0),
+                w: sc.gs(100.0),
+                h: sc.gs(100.0),
                 hp: 2,
-                speed: sc.factor() * 250.0,
+                speed: sc.game_factor() * 250.0,
                 score_value: 10,
             },
             EnemyType::Elite => EnemyConfig {
-                w: sc.s(150.0),
-                h: sc.s(150.0),
+                w: sc.gs(150.0),
+                h: sc.gs(150.0),
                 hp: 5,
-                speed: sc.factor() * 150.0,
+                speed: sc.game_factor() * 150.0,
                 score_value: 50,
             },
         }
     }
-
-    /// 获取该类型对应的贴图资源路径
-    pub fn texture_path(&self) -> &'static str {
-        match self {
-            EnemyType::Minion => "enemy_1.png",
-            EnemyType::Elite => "enemy_1.png", // 暂时共用，未来可替换为 assets/enemy_2.png
-        }
-    }
 }
 
-/// 敌人类，包含状态属性
+/// 敌人类
 #[derive(Clone)]
 pub struct Enemy {
-    pub active: bool,          // 敌人是否活跃
-    pub x: f32,                // X坐标
-    pub y: f32,                // Y坐标
-    pub w: f32,                // 宽度
-    pub h: f32,                // 高度
-    pub hp: i32,               // 当前生命值
-    pub max_hp: i32,           // 最大生命值
-    pub speed: f32,            // 移动速度
-    pub score_value: i32,      // 击败此敌人获得的分数
-    pub enemy_type: EnemyType, // 敌人类型
+    pub active: bool,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub hp: i32,
+    pub max_hp: i32,
+    pub speed: f32,
+    pub score_value: i32,
+    pub enemy_type: EnemyType,
 }
 
 impl Enemy {
-    /// 初始化敌人对象，设置默认值
     pub const fn new() -> Self {
         Self {
             active: false,
@@ -106,7 +310,6 @@ impl Enemy {
         }
     }
 
-    /// 在指定位置以指定类型重生/初始化敌人
     pub fn spawn(&mut self, x: f32, y: f32, enemy_type: EnemyType, sc: &Scale) {
         let config = enemy_type.get_config(sc);
         self.active = true;
@@ -122,7 +325,7 @@ impl Enemy {
     }
 }
 
-/// 玩家结构体，存储玩家相关数据
+/// 玩家结构体
 pub struct Player {
     pub x: f32,
     pub y: f32,
@@ -137,27 +340,19 @@ pub struct Player {
 }
 
 /// 游戏状态枚举
-#[derive(PartialEq, Copy, Clone)]
+#[derive(PartialEq, Copy, Clone, Debug)]
 pub enum GameState {
-    /// 主菜单
     MainMenu,
-    /// 游戏中
     Playing,
-    /// 暂停中
     Paused,
-    /// 游戏结束
     GameOver,
-    /// 设置菜单
     Settings,
 }
 
-/// 游戏设置结构体
+/// 游戏设置
 pub struct GameSettings {
-    /// 主音量 (0.0 - 1.0)
     pub master_volume: f32,
-    /// BGM音量 (0.0 - 1.0)
     pub bgm_volume: f32,
-    /// 界面缩放倍率 (UI_SCALE_MIN ~ UI_SCALE_MAX)
     pub ui_scale: f32,
 }
 
@@ -170,7 +365,6 @@ impl GameSettings {
         }
     }
 
-    /// 获取实际的BGM播放音量（主音量 * BGM分音量）
     pub fn get_actual_bgm_volume(&self) -> f32 {
         self.master_volume * self.bgm_volume
     }
