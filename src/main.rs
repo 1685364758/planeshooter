@@ -18,6 +18,7 @@ fn window_conf() -> Conf {
         window_title: "刘子铜飞机大战".to_owned(),
         window_width: 600,
         window_height: 900,
+        // icon: ,
         fullscreen: false,
         window_resizable: false,
         ..Default::default()
@@ -70,6 +71,7 @@ async fn main() {
                 GameState::Playing => game.state = GameState::Paused,
                 GameState::Paused => game.state = GameState::Playing,
                 GameState::Settings => game.state = game.previous_state,
+                GameState::Shop => game.state = game.previous_state,
                 _ => {}
             }
         }
@@ -107,8 +109,17 @@ async fn main() {
                         game.previous_state = GameState::Paused;
                         game.state = GameState::Settings;
                     }
+                    UiAction::OpenShop => {
+                        game.previous_state = GameState::Paused;
+                        game.state = GameState::Shop;
+                    }
                     UiAction::ToMainMenu => game.state = GameState::MainMenu,
                     _ => {}
+                }
+            }
+            GameState::Shop => {
+                if let UiAction::Back = ui.draw_shop(game.medals, game.bg_scroll_y) {
+                    game.state = game.previous_state;
                 }
             }
             GameState::Settings => {

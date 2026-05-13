@@ -46,6 +46,7 @@ pub struct Game {
     pub bullets: [Entity; MAX_BULLETS],
     pub enemies: [Enemy; MAX_ENEMIES],
     pub score: i32,
+    pub medals: i32,
     pub bg_scroll_y: f32,
     pub enemy_spawn_timer: f32,
     pub state: GameState,
@@ -75,6 +76,7 @@ impl Game {
             bullets: [Entity::new(); MAX_BULLETS],
             enemies: core::array::from_fn(|_| Enemy::new()),
             score: 0,
+            medals: 0,
             bg_scroll_y: 0.0,
             enemy_spawn_timer: 0.0,
             state: GameState::MainMenu,
@@ -87,6 +89,7 @@ impl Game {
     pub fn reset(&mut self, sc: &Scale) {
         self.player.hp = 3;
         self.score = 0;
+        self.medals = 0;
         self.player.w = sc.gs(PLAYER_W);
         self.player.h = sc.gs(PLAYER_H);
         self.player.x = screen_width() / 2.0 - self.player.w / 2.0;
@@ -212,6 +215,9 @@ impl Game {
                     if enemy.hp <= 0 {
                         enemy.active = false;
                         self.score += enemy.score_value;
+                        if enemy.enemy_type == EnemyType::Elite && rand::gen_range(0, 2) == 0 {
+                            self.medals += 1;
+                        }
                     }
                     break;
                 }
@@ -232,6 +238,10 @@ impl Game {
                 )
             {
                 enemy.active = false;
+                self.score += enemy.score_value;
+                if enemy.enemy_type == EnemyType::Elite && rand::gen_range(0, 2) == 0 {
+                    self.medals += 1;
+                }
                 self.player.hp -= 1;
                 self.player.invincible_timer = INVINCIBLE_TIME;
                 if self.player.hp <= 0 {
@@ -347,6 +357,7 @@ pub enum GameState {
     Paused,
     GameOver,
     Settings,
+    Shop,
 }
 
 /// 游戏设置

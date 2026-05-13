@@ -38,6 +38,11 @@ pub const SETTINGS_MENU_WIDTH: f32 = 400.0;
 /// 设置菜单高度
 pub const SETTINGS_MENU_HEIGHT: f32 = 350.0;
 
+/// 商店菜单宽度
+pub const SHOP_MENU_WIDTH: f32 = 450.0;
+/// 商店菜单高度
+pub const SHOP_MENU_HEIGHT: f32 = 400.0;
+
 /// 菜单按钮宽度
 pub const MENU_BUTTON_WIDTH: f32 = 200.0;
 /// 菜单按钮高度

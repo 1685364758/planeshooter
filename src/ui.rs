@@ -7,15 +7,88 @@ use crate::constants::*;
 use crate::models::{Assets, Game, GameSettings};
 use crate::utils::{is_mouse_in_rect, Scale};
 
+/// 布局对齐方式
+enum Alignment {
+    Start,
+    Center,
+    End,
+}
+
+/// 垂直布局辅助器
+struct VBox {
+    x: f32,
+    y: f32,
+    width: f32,
+    spacing: f32,
+    current_y: f32,
+    alignment: Alignment,
+}
+
+impl VBox {
+    fn new(x: f32, y: f32, width: f32, spacing: f32) -> Self {
+        Self {
+            x,
+            y,
+            width,
+            spacing,
+            current_y: y,
+            alignment: Alignment::Center,
+        }
+    }
+
+    fn with_alignment(mut self, alignment: Alignment) -> Self {
+        self.alignment = alignment;
+        self
+    }
+
+    /// 计算下一个元素的 x 坐标
+    fn next_x(&self, element_width: f32) -> f32 {
+        match self.alignment {
+            Alignment::Start => self.x,
+            Alignment::Center => self.x + (self.width - element_width) / 2.0,
+            Alignment::End => self.x + self.width - element_width,
+        }
+    }
+
+    /// 获取当前 y 坐标并前进
+    fn next_y(&mut self, element_height: f32) -> f32 {
+        let y = self.current_y;
+        self.current_y += element_height + self.spacing;
+        y
+    }
+}
+
 /// UI 操作枚举，用于将点击事件传回主循环
 pub enum UiAction {
     None,
     StartGame,
     OpenSettings,
+    OpenShop,
     Quit,
     Back,
     Continue,
     ToMainMenu,
+}
+
+/// 按钮样式配置
+pub struct ButtonStyle {
+    pub bg_color: Color,
+    pub bg_color_hover: Option<Color>,
+    pub border_color: Option<Color>,
+    pub text_color: Color,
+    pub text_size: f32,
+}
+
+impl Default for ButtonStyle {
+    fn default() -> Self {
+        Self {
+            bg_color: Color::new(0.2, 0.2, 0.2, 1.0),
+            bg_color_hover: Some(Color::new(0.3, 0.3, 0.3, 1.0)),
+            border_color: Some(WHITE),
+            text_color: WHITE,
+            text_size: 30.0,
+        }
+    }
 }
 
 pub struct Ui<'a> {
@@ -28,22 +101,69 @@ impl<'a> Ui<'a> {
         Self { sc, assets }
     }
 
+    /// 绘制居中标题文本
+    pub fn title(&self, text: &str, y: f32, design_size: f32, color: Color) {
+        let font_size = self.sc.font_size(design_size);
+        let text_dim = measure_text(text, Some(&self.assets.font), font_size, 1.0);
+        draw_text_ex(
+            text,
+            (screen_width() - text_dim.width) / 2.0,
+            y,
+            TextParams {
+                font: Some(&self.assets.font),
+                font_size,
+                color,
+                ..Default::default()
+            },
+        );
+    }
+
+    /// 绘制面板背景
+    pub fn panel(&self, x: f32, y: f32, design_w: f32, design_h: f32, alpha: f32) {
+        draw_rectangle(
+            x,
+            y,
+            self.sc.us(design_w),
+            self.sc.us(design_h),
+            Color::new(0.0, 0.0, 0.0, alpha),
+        );
+    }
+
+    /// 绘制全屏遮罩
+    pub fn overlay(&self, alpha: f32) {
+        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.0, 0.0, 0.0, alpha));
+    }
+
     /// 基础按钮：处理绘制并返回是否被点击
     pub fn button(&self, x: f32, y: f32, design_w: f32, design_h: f32, text: &str) -> bool {
+        self.button_with_style(x, y, design_w, design_h, text, ButtonStyle::default())
+    }
+
+    /// 带自定义样式的按钮
+    pub fn button_with_style(
+        &self,
+        x: f32,
+        y: f32,
+        design_w: f32,
+        design_h: f32,
+        text: &str,
+        style: ButtonStyle,
+    ) -> bool {
         let w = self.sc.us(design_w);
         let h = self.sc.us(design_h);
         let hovered = is_mouse_in_rect(x, y, w, h);
 
-        let color = if hovered {
-            Color::new(0.3, 0.3, 0.3, 1.0)
-        } else {
-            Color::new(0.2, 0.2, 0.2, 1.0)
-        };
+        let bg_color = style
+            .bg_color_hover
+            .filter(|_| hovered)
+            .unwrap_or(style.bg_color);
 
-        draw_rectangle(x, y, w, h, color);
-        draw_rectangle_lines(x, y, w, h, self.sc.us(2.0), WHITE);
+        draw_rectangle(x, y, w, h, bg_color);
+        if let Some(border_color) = style.border_color {
+            draw_rectangle_lines(x, y, w, h, self.sc.us(2.0), border_color);
+        }
 
-        let font_size = self.sc.font_size(30.0);
+        let font_size = self.sc.font_size(style.text_size);
         let text_dim = measure_text(text, Some(&self.assets.font), font_size, 1.0);
         draw_text_ex(
             text,
@@ -52,15 +172,15 @@ impl<'a> Ui<'a> {
             TextParams {
                 font: Some(&self.assets.font),
                 font_size,
-                color: WHITE,
+                color: style.text_color,
                 ..Default::default()
             },
         );
 
-        hovered && is_mouse_button_pressed(MouseButton::Left)
+        hovered && is_mouse_button_released(MouseButton::Left)
     }
 
-    /// 绘制滑动条并处理逻辑
+    /// 绘制进度条绘制滑动条并处理逻辑
     pub fn slider(
         &self,
         x: f32,
@@ -224,41 +344,40 @@ impl<'a> Ui<'a> {
                 ..Default::default()
             },
         );
+        draw_text_ex(
+            &format!("勋章: {}", game.medals),
+            self.sc.us(10.0),
+            self.sc.us(100.0),
+            TextParams {
+                font: Some(&self.assets.font),
+                font_size,
+                color: GOLD,
+                ..Default::default()
+            },
+        );
     }
 
     pub fn draw_main_menu(&self, bg_scroll_y: f32) -> UiAction {
         self.draw_background(bg_scroll_y);
-        let title = "刘子铜飞机大战";
-        let title_size = self.sc.font_size(60.0);
-        let title_dim = measure_text(title, Some(&self.assets.font), title_size, 1.0);
-        draw_text_ex(
-            title,
-            (screen_width() - title_dim.width) / 2.0,
-            screen_height() * 0.25,
-            TextParams {
-                font: Some(&self.assets.font),
-                font_size: title_size,
-                color: YELLOW,
-                ..Default::default()
-            },
-        );
+        
+        // 标题（使用新的 title 辅助函数）
+        self.title("刘子铜飞机大战", screen_height() * 0.25, 60.0, YELLOW);
 
+        // 使用 VBox 布局按钮
         let btn_w = MENU_BUTTON_WIDTH;
         let btn_h = MENU_BUTTON_HEIGHT;
-        let x = (screen_width() - self.sc.us(btn_w)) / 2.0;
-        let start_y = screen_height() * 0.45;
-
-        if self.button(x, start_y, btn_w, btn_h, "开始游戏") {
+        let menu_width = self.sc.us(btn_w);
+        let menu_x = (screen_width() - menu_width) / 2.0;
+        
+        let mut vbox = VBox::new(menu_x, screen_height() * 0.45, menu_width, self.sc.us(MENU_BUTTON_SPACING));
+        
+        if self.button(vbox.next_x(menu_width), vbox.next_y(self.sc.us(btn_h)), btn_w, btn_h, "开始游戏") {
             return UiAction::StartGame;
         }
-
-        let settings_y = start_y + self.sc.us(btn_h + MENU_BUTTON_SPACING);
-        if self.button(x, settings_y, btn_w, btn_h, "游戏设置") {
+        if self.button(vbox.next_x(menu_width), vbox.next_y(self.sc.us(btn_h)), btn_w, btn_h, "游戏设置") {
             return UiAction::OpenSettings;
         }
-
-        let quit_y = settings_y + self.sc.us(btn_h + MENU_BUTTON_SPACING);
-        if self.button(x, quit_y, btn_w, btn_h, "退出游戏") {
+        if self.button(vbox.next_x(menu_width), vbox.next_y(self.sc.us(btn_h)), btn_w, btn_h, "退出游戏") {
             return UiAction::Quit;
         }
 
@@ -337,7 +456,7 @@ impl<'a> Ui<'a> {
             Color::new(0.0, 0.0, 0.0, 0.5),
         );
         let menu_w = PAUSE_MENU_WIDTH;
-        let menu_h = PAUSE_MENU_HEIGHT;
+        let menu_h = PAUSE_MENU_HEIGHT + 70.0;
         let x = (screen_width() - self.sc.us(menu_w)) / 2.0;
         let y = (screen_height() - self.sc.us(menu_h)) / 2.0;
 
@@ -364,13 +483,22 @@ impl<'a> Ui<'a> {
             y + self.sc.us(120.0),
             MENU_BUTTON_WIDTH,
             MENU_BUTTON_HEIGHT,
+            "商店",
+        ) {
+            return UiAction::OpenShop;
+        }
+        if self.button(
+            btn_x,
+            y + self.sc.us(180.0),
+            MENU_BUTTON_WIDTH,
+            MENU_BUTTON_HEIGHT,
             "游戏设置",
         ) {
             return UiAction::OpenSettings;
         }
         if self.button(
             btn_x,
-            y + self.sc.us(180.0),
+            y + self.sc.us(240.0),
             MENU_BUTTON_WIDTH,
             MENU_BUTTON_HEIGHT,
             "返回主菜单",
@@ -379,6 +507,62 @@ impl<'a> Ui<'a> {
         }
 
         UiAction::None
+    }
+
+    pub fn draw_shop(&self, medals: i32, bg_scroll_y: f32) -> UiAction {
+        self.draw_background(bg_scroll_y);
+        let menu_w = SHOP_MENU_WIDTH;
+        let menu_h = SHOP_MENU_HEIGHT;
+        let x = (screen_width() - self.sc.us(menu_w)) / 2.0;
+        let y = (screen_height() - self.sc.us(menu_h)) / 2.0;
+
+        draw_rectangle(
+            x,
+            y,
+            self.sc.us(menu_w),
+            self.sc.us(menu_h),
+            Color::new(0.0, 0.0, 0.0, 0.9),
+        );
+
+        self.title("商店", y + self.sc.us(30.0), 45.0, GOLD);
+
+        let font_size = self.sc.font_size(30.0);
+        draw_text_ex(
+            &format!("当前勋章: {}", medals),
+            x + self.sc.us(20.0),
+            y + self.sc.us(80.0),
+            TextParams {
+                font: Some(&self.assets.font),
+                font_size,
+                color: WHITE,
+                ..Default::default()
+            },
+        );
+
+        draw_text_ex(
+            "商品内容待添加...",
+            x + self.sc.us(20.0),
+            y + self.sc.us(130.0),
+            TextParams {
+                font: Some(&self.assets.font),
+                font_size,
+                color: GRAY,
+                ..Default::default()
+            },
+        );
+
+        let mut action = UiAction::None;
+        if self.button(
+            x + (self.sc.us(menu_w - MENU_BUTTON_WIDTH)) / 2.0,
+            y + self.sc.us(330.0),
+            MENU_BUTTON_WIDTH,
+            MENU_BUTTON_HEIGHT,
+            "返回",
+        ) {
+            action = UiAction::Back;
+        }
+
+        action
     }
 
     pub fn draw_game_over(&self, score: i32, bg_scroll_y: f32) -> UiAction {
@@ -458,30 +642,20 @@ impl<'a> Ui<'a> {
         let x = screen_width() - self.sc.us(btn_size + PAUSE_BTN_MARGIN);
         let y = self.sc.us(PAUSE_BTN_MARGIN);
 
-        let hovered = is_mouse_in_rect(x, y, self.sc.us(btn_size), self.sc.us(btn_size));
-        draw_rectangle(
+        // 使用自定义样式的按钮
+        self.button_with_style(
             x,
             y,
-            self.sc.us(btn_size),
-            self.sc.us(btn_size),
-            Color::new(0.0, 0.0, 0.0, 0.5),
-        );
-
-        let text = "⏸";
-        let font_size = self.sc.font_size(30.0);
-        let dim = measure_text(text, Some(&self.assets.font), font_size, 1.0);
-        draw_text_ex(
-            text,
-            x + (self.sc.us(btn_size) - dim.width) / 2.0,
-            y + (self.sc.us(btn_size) - font_size as f32) / 2.0 + font_size as f32 * 0.7,
-            TextParams {
-                font: Some(&self.assets.font),
-                font_size,
-                color: WHITE,
-                ..Default::default()
+            btn_size,
+            btn_size,
+            "⏸",
+            ButtonStyle {
+                bg_color: Color::new(0.0, 0.0, 0.0, 0.5),
+                bg_color_hover: Some(Color::new(0.0, 0.0, 0.0, 0.7)),
+                border_color: None,
+                text_color: WHITE,
+                text_size: 30.0,
             },
-        );
-
-        hovered && is_mouse_button_pressed(MouseButton::Left)
+        )
     }
 }
