@@ -8,8 +8,6 @@ pub const DESIGN_WIDTH: f32 = 600.0;
 pub const PLAYER_SPEED: f32 = 400.0;
 /// 子弹移动速度（像素/秒）
 pub const BULLET_SPEED: f32 = 700.0;
-/// 射击频率（秒/次）
-pub const FIRE_RATE: f32 = 0.25;
 /// 被击中后无敌时间（秒）
 pub const INVINCIBLE_TIME: f32 = 3.0;
 /// 子弹最大数量（对象池大小）
@@ -18,6 +16,24 @@ pub const MAX_BULLETS: usize = 100;
 pub const MAX_ENEMIES: usize = 50;
 /// 子弹伤害值
 pub const BULLET_DAMAGE: i32 = 1;
+
+// ================== 武器系统常量 ==================
+/// 基础武器射击频率
+pub const WEAPON_BASIC_FIRE_RATE: f32 = 0.25;
+/// 快速武器射击频率
+pub const WEAPON_RAPID_FIRE_RATE: f32 = 0.12;
+/// 葡萄弹射击频率
+pub const WEAPON_SPREAD_FIRE_RATE: f32 = 0.30;
+
+/// 葡萄弹子弹数量
+pub const WEAPON_SPREAD_COUNT: usize = 5;
+/// 葡萄弹扩散角度（弧度）
+pub const WEAPON_SPREAD_ANGLE: f32 = 0.35;
+
+/// 快速武器价格（勋章）
+pub const WEAPON_RAPID_PRICE: i32 = 50;
+/// 葡萄弹武器价格（勋章）
+pub const WEAPON_SPREAD_PRICE: i32 = 100;
 
 /// 玩家宽度
 pub const PLAYER_W: f32 = 100.0;

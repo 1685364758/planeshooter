@@ -60,8 +60,9 @@ async fn main() {
         },
     );
 
+    // --- 主循环 ---
     loop {
-        let dt = get_frame_time();
+        let dt = get_frame_time(); // 获取当前帧时间间隔
         sc = Scale::new(game.settings.ui_scale);
         let ui = Ui::new(&sc, &assets);
 
@@ -103,7 +104,7 @@ async fn main() {
             }
             GameState::Paused => {
                 ui.draw_game_scene(&game); // 暂停时也绘制背景和实体
-                match ui.draw_pause_menu(game.bg_scroll_y) {
+                match ui.draw_pause_menu() {
                     UiAction::Continue => game.state = GameState::Playing,
                     UiAction::OpenSettings => {
                         game.previous_state = GameState::Paused;
@@ -118,8 +119,24 @@ async fn main() {
                 }
             }
             GameState::Shop => {
-                if let UiAction::Back = ui.draw_shop(game.medals, game.bg_scroll_y) {
-                    game.state = game.previous_state;
+                match ui.draw_shop(game.medals, &game.weapon.owned_weapons, game.weapon.weapon_type, game.bg_scroll_y) {
+                    UiAction::Back => {
+                        game.state = game.previous_state;
+                    }
+                    UiAction::BuyWeapon(weapon_type) => {
+                        let price = weapon_type.price();
+                        if game.medals >= price && !game.weapon.owns(weapon_type) {
+                            game.medals -= price;
+                            game.weapon.buy(weapon_type);
+                            game.weapon.switch_to(weapon_type);
+                        }
+                    }
+                    UiAction::SwitchWeapon(weapon_type) => {
+                        if game.weapon.owns(weapon_type) {
+                            game.weapon.switch_to(weapon_type);
+                        }
+                    }
+                    _ => {}
                 }
             }
             GameState::Settings => {

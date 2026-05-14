@@ -58,6 +58,8 @@ impl VBox {
     }
 }
 
+use crate::models::WeaponType;
+
 /// UI 操作枚举，用于将点击事件传回主循环
 pub enum UiAction {
     None,
@@ -68,6 +70,8 @@ pub enum UiAction {
     Back,
     Continue,
     ToMainMenu,
+    BuyWeapon(WeaponType),
+    SwitchWeapon(WeaponType),
 }
 
 /// 按钮样式配置
@@ -355,6 +359,17 @@ impl<'a> Ui<'a> {
                 ..Default::default()
             },
         );
+        draw_text_ex(
+            &format!("武器: {}", game.weapon.weapon_type.name()),
+            self.sc.us(10.0),
+            self.sc.us(135.0),
+            TextParams {
+                font: Some(&self.assets.font),
+                font_size,
+                color: SKYBLUE,
+                ..Default::default()
+            },
+        );
     }
 
     pub fn draw_main_menu(&self, bg_scroll_y: f32) -> UiAction {
@@ -446,8 +461,7 @@ impl<'a> Ui<'a> {
         (action, changed)
     }
 
-    pub fn draw_pause_menu(&self, bg_scroll_y: f32) -> UiAction {
-        self.draw_background(bg_scroll_y);
+    pub fn draw_pause_menu(&self) -> UiAction {
         draw_rectangle(
             0.0,
             0.0,
@@ -509,10 +523,10 @@ impl<'a> Ui<'a> {
         UiAction::None
     }
 
-    pub fn draw_shop(&self, medals: i32, bg_scroll_y: f32) -> UiAction {
+    pub fn draw_shop(&self, medals: i32, owned_weapons: &[WeaponType], current_weapon: WeaponType, bg_scroll_y: f32) -> UiAction {
         self.draw_background(bg_scroll_y);
         let menu_w = SHOP_MENU_WIDTH;
-        let menu_h = SHOP_MENU_HEIGHT;
+        let menu_h = SHOP_MENU_HEIGHT + 50.0;
         let x = (screen_width() - self.sc.us(menu_w)) / 2.0;
         let y = (screen_height() - self.sc.us(menu_h)) / 2.0;
 
@@ -539,22 +553,67 @@ impl<'a> Ui<'a> {
             },
         );
 
-        draw_text_ex(
-            "商品内容待添加...",
-            x + self.sc.us(20.0),
-            y + self.sc.us(130.0),
-            TextParams {
-                font: Some(&self.assets.font),
-                font_size,
-                color: GRAY,
-                ..Default::default()
-            },
-        );
+        let weapons = [WeaponType::Basic, WeaponType::Rapid, WeaponType::Spread];
+        let descriptions = ["基础射击", "射速翻倍", "范围打击"];
+        let btn_w = self.sc.us(380.0);
+        let btn_h = self.sc.us(60.0);
+        let start_y = y + self.sc.us(100.0);
 
         let mut action = UiAction::None;
+
+        for (i, (weapon, desc)) in weapons.iter().zip(descriptions.iter()).enumerate() {
+            let weapon_y = start_y + i as f32 * (btn_h + self.sc.us(10.0));
+            let owned = owned_weapons.contains(weapon);
+            let equipped = current_weapon == *weapon;
+            let price = weapon.price();
+
+            let bg_color = if equipped {
+                Color::new(0.0, 0.6, 0.0, 1.0)
+            } else if owned {
+                Color::new(0.2, 0.2, 0.4, 1.0)
+            } else if medals >= price {
+                Color::new(0.2, 0.2, 0.2, 1.0)
+            } else {
+                Color::new(0.2, 0.1, 0.1, 1.0)
+            };
+
+            draw_rectangle(x + self.sc.us(20.0), weapon_y, btn_w, btn_h, bg_color);
+            draw_rectangle_lines(x + self.sc.us(20.0), weapon_y, btn_w, btn_h, self.sc.us(2.0), WHITE);
+
+            let btn_text = if equipped {
+                format!("{} ✓ ({})", weapon.name(), desc)
+            } else if owned {
+                format!("{} [装备] ({})", weapon.name(), desc)
+            } else {
+                format!("{} [{} 勋章] ({})", weapon.name(), price, desc)
+            };
+
+            let text_color = if owned { WHITE } else if medals >= price { YELLOW } else { GRAY };
+            draw_text_ex(
+                &btn_text,
+                x + self.sc.us(30.0),
+                weapon_y + btn_h * 0.7,
+                TextParams {
+                    font: Some(&self.assets.font),
+                    font_size: self.sc.font_size(24.0),
+                    color: text_color,
+                    ..Default::default()
+                },
+            );
+
+            if is_mouse_button_released(MouseButton::Left) 
+                && is_mouse_in_rect(x + self.sc.us(20.0), weapon_y, btn_w, btn_h) {
+                if owned {
+                    action = UiAction::SwitchWeapon(*weapon);
+                } else if medals >= price {
+                    action = UiAction::BuyWeapon(*weapon);
+                }
+            }
+        }
+
         if self.button(
             x + (self.sc.us(menu_w - MENU_BUTTON_WIDTH)) / 2.0,
-            y + self.sc.us(330.0),
+            y + self.sc.us(350.0),
             MENU_BUTTON_WIDTH,
             MENU_BUTTON_HEIGHT,
             "返回",

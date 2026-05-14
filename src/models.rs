@@ -8,6 +8,74 @@ use std::collections::HashMap;
 use crate::constants::*;
 use crate::utils::{check_collision, is_mouse_in_rect, Scale};
 
+/// 武器类型枚举
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum WeaponType {
+    Basic,
+    Rapid,
+    Spread,
+}
+
+impl WeaponType {
+    /// 获取武器名称
+    pub fn name(&self) -> &'static str {
+        match self {
+            WeaponType::Basic => "基础武器",
+            WeaponType::Rapid => "快速武器",
+            WeaponType::Spread => "葡萄弹",
+        }
+    }
+
+    /// 获取武器射击频率
+    pub fn fire_rate(&self) -> f32 {
+        match self {
+            WeaponType::Basic => WEAPON_BASIC_FIRE_RATE,
+            WeaponType::Rapid => WEAPON_RAPID_FIRE_RATE,
+            WeaponType::Spread => WEAPON_SPREAD_FIRE_RATE,
+        }
+    }
+
+    /// 获取武器价格（勋章）
+    pub fn price(&self) -> i32 {
+        match self {
+            WeaponType::Basic => 0,
+            WeaponType::Rapid => WEAPON_RAPID_PRICE,
+            WeaponType::Spread => WEAPON_SPREAD_PRICE,
+        }
+    }
+}
+
+/// 武器系统
+pub struct Weapon {
+    pub weapon_type: WeaponType,
+    pub owned_weapons: Vec<WeaponType>,
+}
+
+impl Weapon {
+    pub fn new() -> Self {
+        Self {
+            weapon_type: WeaponType::Basic,
+            owned_weapons: vec![WeaponType::Basic],
+        }
+    }
+
+    pub fn owns(&self, weapon_type: WeaponType) -> bool {
+        self.owned_weapons.contains(&weapon_type)
+    }
+
+    pub fn buy(&mut self, weapon_type: WeaponType) {
+        if !self.owns(weapon_type) {
+            self.owned_weapons.push(weapon_type);
+        }
+    }
+
+    pub fn switch_to(&mut self, weapon_type: WeaponType) {
+        if self.owns(weapon_type) {
+            self.weapon_type = weapon_type;
+        }
+    }
+}
+
 /// 基础实体结构，用于表示游戏中的基本对象（如子弹）
 #[derive(Copy, Clone)]
 pub struct Entity {
@@ -16,6 +84,8 @@ pub struct Entity {
     pub y: f32,
     pub w: f32,
     pub h: f32,
+    pub vx: f32,
+    pub vy: f32,
 }
 
 impl Entity {
@@ -26,6 +96,8 @@ impl Entity {
             y: 0.0,
             w: 0.0,
             h: 0.0,
+            vx: 0.0,
+            vy: 0.0,
         }
     }
 }
@@ -52,6 +124,7 @@ pub struct Game {
     pub state: GameState,
     pub previous_state: GameState,
     pub settings: GameSettings,
+    pub weapon: Weapon,
 }
 
 impl Game {
@@ -82,6 +155,7 @@ impl Game {
             state: GameState::MainMenu,
             previous_state: GameState::MainMenu,
             settings,
+            weapon: Weapon::new(),
         }
     }
 
@@ -89,7 +163,6 @@ impl Game {
     pub fn reset(&mut self, sc: &Scale) {
         self.player.hp = 3;
         self.score = 0;
-        self.medals = 0;
         self.player.w = sc.gs(PLAYER_W);
         self.player.h = sc.gs(PLAYER_H);
         self.player.x = screen_width() / 2.0 - self.player.w / 2.0;
@@ -102,6 +175,46 @@ impl Game {
         }
         for b in self.bullets.iter_mut() {
             b.active = false;
+        }
+    }
+
+    /// 发射子弹（武器系统）
+    fn fire_bullets(&mut self, sc: &Scale) {
+        let bullet_w = sc.gs(BULLET_W);
+        let bullet_h = sc.gs(BULLET_H);
+        let bullet_speed = sc.gs(BULLET_SPEED);
+        let start_x = self.player.x + self.player.w / 2.0;
+        let start_y = self.player.y;
+
+        match self.weapon.weapon_type {
+            WeaponType::Basic | WeaponType::Rapid => {
+                if let Some(bullet) = self.bullets.iter_mut().find(|b| !b.active) {
+                    bullet.active = true;
+                    bullet.w = bullet_w;
+                    bullet.h = bullet_h;
+                    bullet.x = start_x - bullet_w / 2.0;
+                    bullet.y = start_y;
+                    bullet.vx = 0.0;
+                    bullet.vy = -bullet_speed;
+                }
+            }
+            WeaponType::Spread => {
+                for i in 0..WEAPON_SPREAD_COUNT {
+                    if let Some(bullet) = self.bullets.iter_mut().find(|b| !b.active) {
+                        let angle = -std::f32::consts::FRAC_PI_2 
+                            + (i as f32 - (WEAPON_SPREAD_COUNT - 1) as f32 / 2.0) 
+                            * WEAPON_SPREAD_ANGLE / (WEAPON_SPREAD_COUNT - 1).max(1) as f32;
+                        
+                        bullet.active = true;
+                        bullet.w = bullet_w;
+                        bullet.h = bullet_h;
+                        bullet.x = start_x - bullet_w / 2.0;
+                        bullet.y = start_y;
+                        bullet.vx = bullet_speed * angle.cos();
+                        bullet.vy = bullet_speed * angle.sin();
+                    }
+                }
+            }
         }
     }
 
@@ -157,22 +270,18 @@ impl Game {
             self.player.invincible_timer -= dt;
         }
 
-        // 自动射击
+        // 自动射击（使用武器系统）
         if self.player.fire_cooldown <= 0.0 {
-            if let Some(bullet) = self.bullets.iter_mut().find(|b| !b.active) {
-                bullet.active = true;
-                bullet.w = sc.gs(BULLET_W);
-                bullet.h = sc.gs(BULLET_H);
-                bullet.x = self.player.x + self.player.w / 2.0 - bullet.w / 2.0;
-                bullet.y = self.player.y;
-                self.player.fire_cooldown = FIRE_RATE;
-            }
+            self.fire_bullets(sc);
+            self.player.fire_cooldown = self.weapon.weapon_type.fire_rate();
         }
 
-        // 子弹更新
+        // 子弹更新（使用速度向量）
         for bullet in self.bullets.iter_mut().filter(|b| b.active) {
-            bullet.y -= sc.gs(BULLET_SPEED) * dt;
-            if bullet.y < -bullet.h {
+            bullet.x += bullet.vx * dt;
+            bullet.y += bullet.vy * dt;
+            if bullet.y < -bullet.h || bullet.y > screen_height() 
+                || bullet.x < -bullet.w || bullet.x > screen_width() {
                 bullet.active = false;
             }
         }
@@ -215,9 +324,7 @@ impl Game {
                     if enemy.hp <= 0 {
                         enemy.active = false;
                         self.score += enemy.score_value;
-                        if enemy.enemy_type == EnemyType::Elite && rand::gen_range(0, 2) == 0 {
-                            self.medals += 1;
-                        }
+                        self.medals += enemy.calculate_medal_drop();
                     }
                     break;
                 }
@@ -239,9 +346,7 @@ impl Game {
             {
                 enemy.active = false;
                 self.score += enemy.score_value;
-                if enemy.enemy_type == EnemyType::Elite && rand::gen_range(0, 2) == 0 {
-                    self.medals += 1;
-                }
+                self.medals += enemy.calculate_medal_drop();
                 self.player.hp -= 1;
                 self.player.invincible_timer = INVINCIBLE_TIME;
                 if self.player.hp <= 0 {
@@ -332,6 +437,25 @@ impl Enemy {
         self.speed = config.speed;
         self.score_value = config.score_value;
         self.enemy_type = enemy_type;
+    }
+
+    pub fn calculate_medal_drop(&self) -> i32 {
+        match self.enemy_type {
+            EnemyType::Elite => {
+                if rand::gen_range(0, 2) == 0 {
+                    1
+                } else {
+                    0
+                }
+            }
+            EnemyType::Minion => {
+                if rand::gen_range(0, 100) < 5 {
+                    1
+                } else {
+                    0
+                }
+            }
+        }
     }
 }
 
