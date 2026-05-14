@@ -27,12 +27,12 @@ fn window_conf() -> Conf {
 
 #[macroquad::main(window_conf)]
 async fn main() {
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
     macroquad::file::set_pc_assets_folder("assets");
 
     // --- 资源加载 ---
     let assets = Assets {
-        bg_tex: load_texture("background.png").await.unwrap(),
+        bg_tex: load_texture("background_2.png").await.unwrap(),
         player_tex: load_texture("player.png").await.unwrap(),
         bullet_tex: load_texture("player_bullet.png").await.unwrap(),
         enemy_textures: {
@@ -41,11 +41,12 @@ async fn main() {
                 EnemyType::Minion,
                 load_texture("enemy_1.png").await.unwrap(),
             );
-            m.insert(EnemyType::Elite, load_texture("enemy_1.png").await.unwrap());
+            m.insert(EnemyType::Elite,
+                load_texture("enemy_1.png").await.unwrap());
             m
         },
         bgm: load_sound("bgm.ogg").await.unwrap(),
-        font: load_ttf_font("unifont_sub.otf").await.unwrap(),
+        font: load_ttf_font("font_ui.otf").await.unwrap(),
     };
 
     let initial_ui_scale = get_recommended_ui_scale();

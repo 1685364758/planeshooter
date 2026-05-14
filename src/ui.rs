@@ -242,26 +242,75 @@ impl<'a> Ui<'a> {
     }
 
     /// 绘制滚动背景
-    pub fn draw_background(&self, bg_scroll_y: f32) {
+    pub fn draw_background(&self, bg_scroll_y: f32, mode: BackgroundMode) {
         let bg_w = self.assets.bg_tex.width();
         let bg_h = self.assets.bg_tex.height();
+        let sw = screen_width();
+        let sh = screen_height();
 
-        // 动态计算第一个瓦片的渲染位置，确保其始终在屏幕上方外一点点
-        let mut y = (bg_scroll_y % bg_h) - bg_h;
-
-        while y < screen_height() {
-            let mut x = 0.0;
-            while x < screen_width() {
-                draw_texture(&self.assets.bg_tex, x, y, WHITE);
-                x += bg_w;
+        match mode {
+            BackgroundMode::Fill => {
+                // 填充模式：保持比例居中，从上往下滚动
+                let scale = (sw / bg_w).min(sh / bg_h);
+                let draw_w = bg_w * scale;
+                let draw_h = bg_h * scale;
+                let draw_x = (sw - draw_w) / 2.0;
+                let scroll_offset = bg_scroll_y % draw_h;
+                
+                // 绘制足够多的副本确保完全覆盖屏幕（从上往下）
+                let mut y = -draw_h + scroll_offset;
+                while y < sh + draw_h {
+                    draw_texture_ex(
+                        &self.assets.bg_tex,
+                        draw_x,
+                        y,
+                        WHITE,
+                        DrawTextureParams {
+                            dest_size: Some(vec2(draw_w, draw_h)),
+                            ..Default::default()
+                        },
+                    );
+                    y += draw_h;
+                }
             }
-            y += bg_h;
+            BackgroundMode::Stretch => {
+                // 拉伸模式：拉伸填满，从上往下滚动
+                let scroll_offset = bg_scroll_y % sh;
+                
+                // 绘制足够多的副本确保完全覆盖屏幕（从上往下）
+                let mut y = -sh + scroll_offset;
+                while y < sh + sh {
+                    draw_texture_ex(
+                        &self.assets.bg_tex,
+                        0.0,
+                        y,
+                        WHITE,
+                        DrawTextureParams {
+                            dest_size: Some(vec2(sw, sh)),
+                            ..Default::default()
+                        },
+                    );
+                    y += sh;
+                }
+            }
+            BackgroundMode::Tile => {
+                // 平铺模式：重复平铺（从上往下滚动）
+                let mut y = -(bg_scroll_y % bg_h) - bg_h;
+                while y < sh + bg_h {
+                    let mut x = 0.0;
+                    while x < sw + bg_w {
+                        draw_texture(&self.assets.bg_tex, x, y, WHITE);
+                        x += bg_w;
+                    }
+                    y += bg_h;
+                }
+            }
         }
     }
 
     /// 绘制游戏运行中的实体
     pub fn draw_game_scene(&self, game: &Game) {
-        self.draw_background(game.bg_scroll_y);
+        self.draw_background(game.bg_scroll_y, DEFAULT_BACKGROUND_MODE);
 
         // 绘制敌人
         for enemy in game.enemies.iter().filter(|e| e.active) {
@@ -373,7 +422,7 @@ impl<'a> Ui<'a> {
     }
 
     pub fn draw_main_menu(&self, bg_scroll_y: f32) -> UiAction {
-        self.draw_background(bg_scroll_y);
+        self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
         
         // 标题（使用新的 title 辅助函数）
         self.title("刘子铜飞机大战", screen_height() * 0.25, 60.0, YELLOW);
@@ -400,7 +449,7 @@ impl<'a> Ui<'a> {
     }
 
     pub fn draw_settings(&self, settings: &mut GameSettings, bg_scroll_y: f32) -> (UiAction, bool) {
-        self.draw_background(bg_scroll_y);
+        self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
         let menu_w = SETTINGS_MENU_WIDTH;
         let menu_h = SETTINGS_MENU_HEIGHT;
         let x = (screen_width() - self.sc.us(menu_w)) / 2.0;
@@ -524,7 +573,7 @@ impl<'a> Ui<'a> {
     }
 
     pub fn draw_shop(&self, medals: i32, owned_weapons: &[WeaponType], current_weapon: WeaponType, bg_scroll_y: f32) -> UiAction {
-        self.draw_background(bg_scroll_y);
+        self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
         let menu_w = SHOP_MENU_WIDTH;
         let menu_h = SHOP_MENU_HEIGHT + 50.0;
         let x = (screen_width() - self.sc.us(menu_w)) / 2.0;
@@ -625,7 +674,7 @@ impl<'a> Ui<'a> {
     }
 
     pub fn draw_game_over(&self, score: i32, bg_scroll_y: f32) -> UiAction {
-        self.draw_background(bg_scroll_y);
+        self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
         let menu_w = PAUSE_MENU_WIDTH;
         let menu_h = PAUSE_MENU_HEIGHT;
         let x = (screen_width() - self.sc.us(menu_w)) / 2.0;

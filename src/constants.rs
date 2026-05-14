@@ -31,9 +31,9 @@ pub const WEAPON_SPREAD_COUNT: usize = 5;
 pub const WEAPON_SPREAD_ANGLE: f32 = 0.35;
 
 /// 快速武器价格（勋章）
-pub const WEAPON_RAPID_PRICE: i32 = 50;
+pub const WEAPON_RAPID_PRICE: i32 = 10;
 /// 葡萄弹武器价格（勋章）
-pub const WEAPON_SPREAD_PRICE: i32 = 100;
+pub const WEAPON_SPREAD_PRICE: i32 = 20;
 
 /// 玩家宽度
 pub const PLAYER_W: f32 = 100.0;
@@ -83,3 +83,16 @@ pub const BG_SCROLL_SPEED: f32 = 100.0;
 pub const UI_SCALE_MIN: f32 = 0.5;
 /// 界面缩放最大值
 pub const UI_SCALE_MAX: f32 = 2.0;
+
+/// 背景填充模式
+#[derive(Copy, Clone, PartialEq, Debug)]
+pub enum BackgroundMode {
+    /// 填充模式：保持比例居中显示，可能有黑边
+    Fill,
+    /// 拉伸模式：不保持比例，拉伸填满整个屏幕
+    Stretch,
+    /// 平铺模式：重复平铺（默认模式）
+    Tile,
+}
+/// 默认背景模式
+pub const DEFAULT_BACKGROUND_MODE: BackgroundMode = BackgroundMode::Fill;
