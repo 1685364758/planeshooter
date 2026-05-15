@@ -34,6 +34,8 @@ pub const WEAPON_SPREAD_ANGLE: f32 = 0.35;
 pub const WEAPON_RAPID_PRICE: i32 = 10;
 /// 葡萄弹武器价格（勋章）
 pub const WEAPON_SPREAD_PRICE: i32 = 20;
+/// 快速葡萄弹武器价格（勋章）
+pub const WEAPON_RAPID_SPREAD_PRICE: i32 = 40;
 
 /// 玩家宽度
 pub const PLAYER_W: f32 = 100.0;

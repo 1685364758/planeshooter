@@ -163,7 +163,7 @@ impl WeaponType {
             WeaponType::Basic => 0,
             WeaponType::Rapid => WEAPON_RAPID_PRICE,
             WeaponType::Spread => WEAPON_SPREAD_PRICE,
-            WeaponType::RapidSpread => 40,
+            WeaponType::RapidSpread => WEAPON_RAPID_SPREAD_PRICE,
         }
     }
 
