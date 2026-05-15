@@ -76,6 +76,18 @@ pub const PAUSE_BTN_SIZE: f32 = 50.0;
 /// 暂停按钮距右边距
 pub const PAUSE_BTN_MARGIN: f32 = 15.0;
 
+/// 滚动条宽度
+pub const SCROLLBAR_WIDTH: f32 = 15.0;
+/// 滚动条滑块最小高度
+pub const SCROLLBAR_THUMB_MIN_HEIGHT: f32 = 30.0;
+/// 滚动条边距
+pub const SCROLLBAR_PADDING: f32 = 5.0;
+
+/// 商店商品项高度
+pub const SHOP_ITEM_HEIGHT: f32 = 60.0;
+/// 商店商品项间距
+pub const SHOP_ITEM_SPACING: f32 = 10.0;
+
 /// 背景滚动速度（像素/秒，基于 DESIGN_WIDTH）
 pub const BG_SCROLL_SPEED: f32 = 100.0;
 

@@ -194,7 +194,7 @@ async fn main() {
                 }
             }
             GameState::Shop => {
-                match ui.draw_shop(game.medals, &game.weapon.owned_weapons, game.weapon.weapon_type, game.bg_scroll_y) {
+                match ui.draw_shop(game.medals, &game.weapon.owned_weapons, game.weapon.weapon_type, game.bg_scroll_y, &mut game.shop_scroll_state) {
                     UiAction::Back => {
                         game.state = game.previous_state;
                     }
@@ -209,6 +209,17 @@ async fn main() {
                     UiAction::SwitchWeapon(weapon_type) => {
                         if game.weapon.owns(weapon_type) {
                             game.weapon.switch_to(weapon_type);
+                        }
+                    }
+                    UiAction::BuyConsumable(consumable_type) => {
+                        let price = consumable_type.price();
+                        if game.medals >= price {
+                            game.medals -= price;
+                            match consumable_type {
+                                models::ConsumableType::RepairKit => {
+                                    game.player.hp += 1;
+                                }
+                            }
                         }
                     }
                     _ => {}

@@ -58,7 +58,117 @@ impl VBox {
     }
 }
 
-use crate::models::WeaponType;
+/// 滚动视图状态
+pub struct ScrollViewState {
+    pub scroll_offset: f32,
+    is_dragging: bool,
+    drag_start_y: f32,
+    drag_start_offset: f32,
+}
+
+impl ScrollViewState {
+    pub fn new() -> Self {
+        Self {
+            scroll_offset: 0.0,
+            is_dragging: false,
+            drag_start_y: 0.0,
+            drag_start_offset: 0.0,
+        }
+    }
+}
+
+/// 滚动视图控件（无状态，只提供计算和渲染函数）
+pub struct ScrollView {
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    content_height: f32,
+}
+
+impl ScrollView {
+    pub fn new(x: f32, y: f32, width: f32, height: f32, content_height: f32) -> Self {
+        Self {
+            x,
+            y,
+            width,
+            height,
+            content_height,
+        }
+    }
+
+    /// 处理输入并更新滚动状态
+    pub fn handle_input(&self, state: &mut ScrollViewState, sc: &Scale) {
+        let (_mx, my) = mouse_position();
+
+        let scrollbar_x = self.x + self.width - sc.us(SCROLLBAR_WIDTH);
+        let scrollbar_y = self.y;
+        let scrollbar_w = sc.us(SCROLLBAR_WIDTH);
+        let scrollbar_h = self.height;
+
+        if is_mouse_button_pressed(MouseButton::Left) {
+            if is_mouse_in_rect(scrollbar_x, scrollbar_y, scrollbar_w, scrollbar_h) {
+                state.is_dragging = true;
+                state.drag_start_y = my;
+                state.drag_start_offset = state.scroll_offset;
+            }
+        }
+
+        if is_mouse_button_released(MouseButton::Left) {
+            state.is_dragging = false;
+        }
+
+        if state.is_dragging {
+            let delta_y = my - state.drag_start_y;
+            let scroll_ratio = if self.content_height > self.height {
+                self.content_height / self.height
+            } else {
+                1.0
+            };
+            state.scroll_offset = (state.drag_start_offset + delta_y * scroll_ratio)
+                .clamp(0.0, (self.content_height - self.height).max(0.0));
+        }
+
+        if is_mouse_in_rect(self.x, self.y, self.width, self.height) {
+            let scroll_wheel = mouse_wheel();
+            state.scroll_offset = (state.scroll_offset - scroll_wheel.1 * 30.0)
+                .clamp(0.0, (self.content_height - self.height).max(0.0));
+        }
+    }
+
+    /// 绘制滚动条
+    pub fn draw_scrollbar(&self, state: &ScrollViewState, sc: &Scale) {
+        if self.content_height <= self.height {
+            return;
+        }
+
+        let scrollbar_x = self.x + self.width - sc.us(SCROLLBAR_WIDTH);
+        let scrollbar_y = self.y;
+        let scrollbar_w = sc.us(SCROLLBAR_WIDTH);
+        let scrollbar_h = self.height;
+
+        draw_rectangle(scrollbar_x, scrollbar_y, scrollbar_w, scrollbar_h, Color::new(0.1, 0.1, 0.1, 0.8));
+
+        let thumb_height = (self.height / self.content_height * self.height)
+            .max(sc.us(SCROLLBAR_THUMB_MIN_HEIGHT));
+        let thumb_y = scrollbar_y + (state.scroll_offset / self.content_height * self.height);
+
+        draw_rectangle(scrollbar_x, thumb_y, scrollbar_w, thumb_height, Color::new(0.5, 0.5, 0.5, 1.0));
+    }
+
+    /// 检查内容是否在可见区域内
+    pub fn is_visible(&self, state: &ScrollViewState, content_y: f32, content_height: f32) -> bool {
+        content_y + content_height > state.scroll_offset 
+            && content_y < state.scroll_offset + self.height
+    }
+
+    /// 获取可见区域的y坐标（考虑滚动偏移）
+    pub fn visible_y(&self, state: &ScrollViewState, content_y: f32) -> f32 {
+        self.y + content_y - state.scroll_offset
+    }
+}
+
+use crate::models::{WeaponType, ConsumableType, ShopItemType, all_shop_items};
 
 /// UI 操作枚举，用于将点击事件传回主循环
 pub enum UiAction {
@@ -72,6 +182,7 @@ pub enum UiAction {
     ToMainMenu,
     BuyWeapon(WeaponType),
     SwitchWeapon(WeaponType),
+    BuyConsumable(ConsumableType),
 }
 
 /// 按钮样式配置
@@ -572,7 +683,7 @@ impl<'a> Ui<'a> {
         UiAction::None
     }
 
-    pub fn draw_shop(&self, medals: i32, owned_weapons: &[WeaponType], current_weapon: WeaponType, bg_scroll_y: f32) -> UiAction {
+    pub fn draw_shop(&self, medals: i32, owned_weapons: &[WeaponType], current_weapon: WeaponType, bg_scroll_y: f32, scroll_state: &mut ScrollViewState) -> UiAction {
         self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
         let menu_w = SHOP_MENU_WIDTH;
         let menu_h = SHOP_MENU_HEIGHT + 50.0;
@@ -602,67 +713,113 @@ impl<'a> Ui<'a> {
             },
         );
 
-        let weapons = [WeaponType::Basic, WeaponType::Rapid, WeaponType::Spread];
-        let descriptions = ["基础射击", "射速翻倍", "范围打击"];
-        let btn_w = self.sc.us(380.0);
-        let btn_h = self.sc.us(60.0);
-        let start_y = y + self.sc.us(100.0);
+        let scroll_view_x = x + self.sc.us(20.0);
+        let scroll_view_y = y + self.sc.us(100.0);
+        let scroll_view_w = self.sc.us(menu_w) - self.sc.us(40.0);
+        let scroll_view_h = self.sc.us(menu_h) - self.sc.us(180.0);
 
+        let items = all_shop_items();
+        let item_h = self.sc.us(SHOP_ITEM_HEIGHT);
+        let item_spacing = self.sc.us(SHOP_ITEM_SPACING);
+        let content_height = items.len() as f32 * (item_h + item_spacing) - item_spacing;
+
+        let scroll_view = ScrollView::new(scroll_view_x, scroll_view_y, scroll_view_w, scroll_view_h, content_height);
+        scroll_view.handle_input(scroll_state, self.sc);
+        
         let mut action = UiAction::None;
+        let btn_w = scroll_view_w - self.sc.us(SCROLLBAR_WIDTH + SCROLLBAR_PADDING);
+        
+        for (i, item) in items.iter().enumerate() {
+            let item_y_content = i as f32 * (item_h + item_spacing);
+            
+            if scroll_view.is_visible(scroll_state, item_y_content, item_h) {
+                let item_y_visible = scroll_view.visible_y(scroll_state, item_y_content);
+                let price = item.price();
+                
+                let (bg_color, btn_text, text_color, _can_buy) = match item {
+                    ShopItemType::Weapon(weapon) => {
+                        let owned = owned_weapons.contains(weapon);
+                        let equipped = current_weapon == *weapon;
+                        
+                        let bg_color = if equipped {
+                            Color::new(0.0, 0.6, 0.0, 1.0)
+                        } else if owned {
+                            Color::new(0.2, 0.2, 0.4, 1.0)
+                        } else if medals >= price {
+                            Color::new(0.2, 0.2, 0.2, 1.0)
+                        } else {
+                            Color::new(0.2, 0.1, 0.1, 1.0)
+                        };
+                        
+                        let btn_text = if equipped {
+                            format!("{} ✓ ({})", weapon.name(), weapon.description())
+                        } else if owned {
+                            format!("{} [装备] ({})", weapon.name(), weapon.description())
+                        } else {
+                            format!("{} [{} 勋章] ({})", weapon.name(), price, weapon.description())
+                        };
+                        
+                        let text_color = if owned { WHITE } else if medals >= price { YELLOW } else { GRAY };
+                        let can_buy = !owned && medals >= price;
+                        
+                        (bg_color, btn_text, text_color, can_buy)
+                    },
+                    ShopItemType::Consumable(consumable) => {
+                        let bg_color = if medals >= price {
+                            Color::new(0.3, 0.2, 0.1, 1.0)
+                        } else {
+                            Color::new(0.2, 0.1, 0.1, 1.0)
+                        };
+                        
+                        let btn_text = format!("{} [{} 勋章] ({})", consumable.name(), price, consumable.description());
+                        let text_color = if medals >= price { GOLD } else { GRAY };
+                        let can_buy = medals >= price;
+                        
+                        (bg_color, btn_text, text_color, can_buy)
+                    }
+                };
 
-        for (i, (weapon, desc)) in weapons.iter().zip(descriptions.iter()).enumerate() {
-            let weapon_y = start_y + i as f32 * (btn_h + self.sc.us(10.0));
-            let owned = owned_weapons.contains(weapon);
-            let equipped = current_weapon == *weapon;
-            let price = weapon.price();
+                draw_rectangle(scroll_view.x, item_y_visible, btn_w, item_h, bg_color);
+                draw_rectangle_lines(scroll_view.x, item_y_visible, btn_w, item_h, self.sc.us(2.0), WHITE);
 
-            let bg_color = if equipped {
-                Color::new(0.0, 0.6, 0.0, 1.0)
-            } else if owned {
-                Color::new(0.2, 0.2, 0.4, 1.0)
-            } else if medals >= price {
-                Color::new(0.2, 0.2, 0.2, 1.0)
-            } else {
-                Color::new(0.2, 0.1, 0.1, 1.0)
-            };
+                draw_text_ex(
+                    &btn_text,
+                    scroll_view.x + self.sc.us(10.0),
+                    item_y_visible + item_h * 0.7,
+                    TextParams {
+                        font: Some(&self.assets.font),
+                        font_size: self.sc.font_size(24.0),
+                        color: text_color,
+                        ..Default::default()
+                    },
+                );
 
-            draw_rectangle(x + self.sc.us(20.0), weapon_y, btn_w, btn_h, bg_color);
-            draw_rectangle_lines(x + self.sc.us(20.0), weapon_y, btn_w, btn_h, self.sc.us(2.0), WHITE);
-
-            let btn_text = if equipped {
-                format!("{} ✓ ({})", weapon.name(), desc)
-            } else if owned {
-                format!("{} [装备] ({})", weapon.name(), desc)
-            } else {
-                format!("{} [{} 勋章] ({})", weapon.name(), price, desc)
-            };
-
-            let text_color = if owned { WHITE } else if medals >= price { YELLOW } else { GRAY };
-            draw_text_ex(
-                &btn_text,
-                x + self.sc.us(30.0),
-                weapon_y + btn_h * 0.7,
-                TextParams {
-                    font: Some(&self.assets.font),
-                    font_size: self.sc.font_size(24.0),
-                    color: text_color,
-                    ..Default::default()
-                },
-            );
-
-            if is_mouse_button_released(MouseButton::Left) 
-                && is_mouse_in_rect(x + self.sc.us(20.0), weapon_y, btn_w, btn_h) {
-                if owned {
-                    action = UiAction::SwitchWeapon(*weapon);
-                } else if medals >= price {
-                    action = UiAction::BuyWeapon(*weapon);
+                if is_mouse_button_released(MouseButton::Left) 
+                    && is_mouse_in_rect(scroll_view.x, item_y_visible, btn_w, item_h) {
+                    match item {
+                        ShopItemType::Weapon(weapon) => {
+                            let owned = owned_weapons.contains(weapon);
+                            if owned {
+                                action = UiAction::SwitchWeapon(*weapon);
+                            } else if medals >= price {
+                                action = UiAction::BuyWeapon(*weapon);
+                            }
+                        },
+                        ShopItemType::Consumable(consumable) => {
+                            if medals >= price {
+                                action = UiAction::BuyConsumable(*consumable);
+                            }
+                        }
+                    }
                 }
             }
         }
 
+        scroll_view.draw_scrollbar(scroll_state, self.sc);
+
         if self.button(
             x + (self.sc.us(menu_w - MENU_BUTTON_WIDTH)) / 2.0,
-            y + self.sc.us(350.0),
+            y + self.sc.us(menu_h) - self.sc.us(MENU_BUTTON_HEIGHT + 20.0),
             MENU_BUTTON_WIDTH,
             MENU_BUTTON_HEIGHT,
             "返回",

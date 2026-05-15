@@ -7,6 +7,106 @@ use std::collections::HashMap;
 
 use crate::constants::*;
 use crate::utils::{check_collision, is_mouse_in_rect, Scale};
+use crate::ui::ScrollViewState;
+
+/// 商店商品枚举
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum ShopItemType {
+    Weapon(WeaponType),
+    Consumable(ConsumableType),
+}
+
+/// 消耗品类型枚举
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum ConsumableType {
+    RepairKit,
+}
+
+impl ConsumableType {
+    /// 获取消耗品名称
+    pub fn name(&self) -> &'static str {
+        match self {
+            ConsumableType::RepairKit => "战机维修",
+        }
+    }
+
+    /// 获取消耗品描述
+    pub fn description(&self) -> &'static str {
+        match self {
+            ConsumableType::RepairKit => "恢复1点生命值",
+        }
+    }
+
+    /// 获取消耗品价格
+    pub fn price(&self) -> i32 {
+        match self {
+            ConsumableType::RepairKit => 15,
+        }
+    }
+
+    /// 获取所有可用的消耗品列表
+    pub fn all() -> &'static [ConsumableType] {
+        &[ConsumableType::RepairKit]
+    }
+}
+
+/// 获取所有商店商品（武器 + 消耗品）
+pub fn all_shop_items() -> Vec<ShopItemType> {
+    let mut items = Vec::new();
+    for weapon in WeaponType::all() {
+        items.push(ShopItemType::Weapon(*weapon));
+    }
+    for consumable in ConsumableType::all() {
+        items.push(ShopItemType::Consumable(*consumable));
+    }
+    items
+}
+
+impl ShopItemType {
+    /// 获取商品唯一标识符
+    pub fn id(&self) -> &'static str {
+        match self {
+            ShopItemType::Weapon(w) => w.id(),
+            ShopItemType::Consumable(c) => match c {
+                ConsumableType::RepairKit => "consumable_repair_kit",
+            },
+        }
+    }
+
+    /// 获取商品名称
+    pub fn name(&self) -> &'static str {
+        match self {
+            ShopItemType::Weapon(w) => w.name(),
+            ShopItemType::Consumable(c) => c.name(),
+        }
+    }
+
+    /// 获取商品描述
+    pub fn description(&self) -> &'static str {
+        match self {
+            ShopItemType::Weapon(w) => w.description(),
+            ShopItemType::Consumable(c) => c.description(),
+        }
+    }
+
+    /// 获取商品价格
+    pub fn price(&self) -> i32 {
+        match self {
+            ShopItemType::Weapon(w) => w.price(),
+            ShopItemType::Consumable(c) => c.price(),
+        }
+    }
+
+    /// 检查是否为武器
+    pub fn is_weapon(&self) -> bool {
+        matches!(self, ShopItemType::Weapon(_))
+    }
+
+    /// 检查是否为消耗品
+    pub fn is_consumable(&self) -> bool {
+        matches!(self, ShopItemType::Consumable(_))
+    }
+}
 
 /// 武器类型枚举
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -14,15 +114,37 @@ pub enum WeaponType {
     Basic,
     Rapid,
     Spread,
+    RapidSpread,
 }
 
 impl WeaponType {
+    /// 获取武器唯一标识符
+    pub fn id(&self) -> &'static str {
+        match self {
+            WeaponType::Basic => "weapon_basic",
+            WeaponType::Rapid => "weapon_rapid",
+            WeaponType::Spread => "weapon_spread",
+            WeaponType::RapidSpread => "weapon_rapid_spread",
+        }
+    }
+
     /// 获取武器名称
     pub fn name(&self) -> &'static str {
         match self {
             WeaponType::Basic => "基础武器",
             WeaponType::Rapid => "快速武器",
             WeaponType::Spread => "葡萄弹",
+            WeaponType::RapidSpread => "快速葡萄弹",
+        }
+    }
+
+    /// 获取武器描述
+    pub fn description(&self) -> &'static str {
+        match self {
+            WeaponType::Basic => "基础射击",
+            WeaponType::Rapid => "射速翻倍",
+            WeaponType::Spread => "范围打击",
+            WeaponType::RapidSpread => "范围打击+射速翻倍",
         }
     }
 
@@ -32,6 +154,7 @@ impl WeaponType {
             WeaponType::Basic => WEAPON_BASIC_FIRE_RATE,
             WeaponType::Rapid => WEAPON_RAPID_FIRE_RATE,
             WeaponType::Spread => WEAPON_SPREAD_FIRE_RATE,
+            WeaponType::RapidSpread => WEAPON_SPREAD_FIRE_RATE / 2.0,
         }
     }
 
@@ -41,9 +164,22 @@ impl WeaponType {
             WeaponType::Basic => 0,
             WeaponType::Rapid => WEAPON_RAPID_PRICE,
             WeaponType::Spread => WEAPON_SPREAD_PRICE,
+            WeaponType::RapidSpread => 40,
         }
     }
+
+    /// 获取所有可用的武器列表
+    pub fn all() -> &'static [WeaponType] {
+        &[
+            WeaponType::Basic,
+            WeaponType::Rapid,
+            WeaponType::Spread,
+            WeaponType::RapidSpread,
+        ]
+    }
 }
+
+
 
 /// 武器系统
 pub struct Weapon {
@@ -125,6 +261,7 @@ pub struct Game {
     pub previous_state: GameState,
     pub settings: GameSettings,
     pub weapon: Weapon,
+    pub shop_scroll_state: ScrollViewState,
 }
 
 impl Game {
@@ -156,6 +293,7 @@ impl Game {
             previous_state: GameState::MainMenu,
             settings,
             weapon: Weapon::new(),
+            shop_scroll_state: ScrollViewState::new(),
         }
     }
 
@@ -198,7 +336,7 @@ impl Game {
                     bullet.vy = -bullet_speed;
                 }
             }
-            WeaponType::Spread => {
+            WeaponType::Spread | WeaponType::RapidSpread => {
                 for i in 0..WEAPON_SPREAD_COUNT {
                     if let Some(bullet) = self.bullets.iter_mut().find(|b| !b.active) {
                         let angle = -std::f32::consts::FRAC_PI_2 
