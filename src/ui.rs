@@ -467,7 +467,7 @@ impl<'a> Ui<'a> {
         let slider_x = x + self.sc.us(20.0);
         changed |= self.slider(
             slider_x,
-            y + self.sc.us(100.0),
+            y + self.sc.us(50.0),
             SLIDER_WIDTH,
             SLIDER_HEIGHT,
             &mut settings.master_volume,
@@ -477,7 +477,7 @@ impl<'a> Ui<'a> {
         );
         changed |= self.slider(
             slider_x,
-            y + self.sc.us(170.0),
+            y + self.sc.us(110.0),
             SLIDER_WIDTH,
             SLIDER_HEIGHT,
             &mut settings.bgm_volume,
@@ -487,7 +487,7 @@ impl<'a> Ui<'a> {
         );
         changed |= self.slider(
             slider_x,
-            y + self.sc.us(240.0),
+            y + self.sc.us(170.0),
             SLIDER_WIDTH,
             SLIDER_HEIGHT,
             &mut settings.ui_scale,

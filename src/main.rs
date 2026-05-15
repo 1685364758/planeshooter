@@ -13,6 +13,77 @@ use models::*;
 use ui::{Ui, UiAction};
 use utils::*;
 
+/// 绘制启动界面
+async fn draw_splash_screen() {
+    let game_title = "The Shitty Plane Shooter Game";
+    let author_text = "Heob8r Present";
+    
+    let start_time = get_time();
+    
+    loop {
+        clear_background(BLACK);
+        
+        let sw = screen_width();
+        let sh = screen_height();
+        
+        // 绘制游戏标题
+        let title_font_size = 40.0;
+        let title_dim = measure_text(game_title, None, title_font_size as u16, 1.0);
+        let title_x = (sw - title_dim.width) / 2.0;
+        let title_y = sh * 0.4;
+        draw_text_ex(
+            game_title,
+            title_x,
+            title_y,
+            TextParams {
+                font_size: title_font_size as u16,
+                color: YELLOW,
+                ..Default::default()
+            },
+        );
+        
+        // 绘制作者名
+        let author_font_size = 30.0;
+        let author_dim = measure_text(author_text, None, author_font_size as u16, 1.0);
+        let author_x = (sw - author_dim.width) / 2.0;
+        let author_y = title_y + title_font_size + 60.0;
+        draw_text_ex(
+            author_text,
+            author_x,
+            author_y,
+            TextParams {
+                font_size: author_font_size as u16,
+                color: WHITE,
+                ..Default::default()
+            },
+        );
+        
+        // 绘制加载提示
+        let loading_text = "Loading...";
+        let loading_font_size = 24.0;
+        let loading_dim = measure_text(loading_text, None, loading_font_size as u16, 1.0);
+        let loading_x = (sw - loading_dim.width) / 2.0;
+        let loading_y = sh * 0.8;
+        draw_text_ex(
+            loading_text,
+            loading_x,
+            loading_y,
+            TextParams {
+                font_size: loading_font_size as u16,
+                color: GRAY,
+                ..Default::default()
+            },
+        );
+        
+        next_frame().await;
+        
+        // 至少显示0.5秒
+        if get_time() - start_time > 0.5 {
+            break;
+        }
+    }
+}
+
 fn window_conf() -> Conf {
     Conf {
         window_title: "刘子铜飞机大战".to_owned(),
@@ -27,8 +98,11 @@ fn window_conf() -> Conf {
 
 #[macroquad::main(window_conf)]
 async fn main() {
-    #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
+    #[cfg(not(any(target_os = "android")))]
     macroquad::file::set_pc_assets_folder("assets");
+
+    // --- 启动界面 ---
+    draw_splash_screen().await;
 
     // --- 资源加载 ---
     let assets = Assets {
