@@ -25,6 +25,7 @@ struct VBox {
 }
 
 impl VBox {
+    /// 创建一个新的垂直布局容器
     fn new(x: f32, y: f32, width: f32, spacing: f32) -> Self {
         Self {
             x,
@@ -36,6 +37,7 @@ impl VBox {
         }
     }
 
+    /// 设置容器的对齐方式（左、中、右）
     fn with_alignment(mut self, alignment: Alignment) -> Self {
         self.alignment = alignment;
         self
@@ -67,6 +69,7 @@ pub struct ScrollViewState {
 }
 
 impl ScrollViewState {
+    /// 创建默认的滚动状态
     pub fn new() -> Self {
         Self {
             scroll_offset: 0.0,
@@ -87,6 +90,7 @@ pub struct ScrollView {
 }
 
 impl ScrollView {
+    /// 创建滚动视图配置
     pub fn new(x: f32, y: f32, width: f32, height: f32, content_height: f32) -> Self {
         Self {
             x,
@@ -212,6 +216,7 @@ pub struct Ui<'a> {
 }
 
 impl<'a> Ui<'a> {
+    /// 创建 UI 渲染器实例
     pub fn new(sc: &'a Scale, assets: &'a Assets) -> Self {
         Self { sc, assets }
     }
@@ -420,6 +425,7 @@ impl<'a> Ui<'a> {
     }
 
     /// 绘制游戏运行中的实体
+    /// 绘制游戏运行时的实际场景（背景、敌人、玩家、HUD）
     pub fn draw_game_scene(&self, game: &Game) {
         self.draw_background(game.bg_scroll_y, DEFAULT_BACKGROUND_MODE);
 
@@ -532,6 +538,7 @@ impl<'a> Ui<'a> {
         );
     }
 
+    /// 绘制主菜单界面并返回用户的操作结果
     pub fn draw_main_menu(&self, bg_scroll_y: f32) -> UiAction {
         self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
         
@@ -559,6 +566,7 @@ impl<'a> Ui<'a> {
         UiAction::None
     }
 
+    /// 绘制设置界面并处理参数修改
     pub fn draw_settings(&self, settings: &mut GameSettings, bg_scroll_y: f32) -> (UiAction, bool) {
         self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
         let menu_w = SETTINGS_MENU_WIDTH;
@@ -621,6 +629,7 @@ impl<'a> Ui<'a> {
         (action, changed)
     }
 
+    /// 绘制暂停菜单
     pub fn draw_pause_menu(&self) -> UiAction {
         draw_rectangle(
             0.0,
@@ -683,6 +692,7 @@ impl<'a> Ui<'a> {
         UiAction::None
     }
 
+    /// 绘制商店界面，支持商品列表滚动、购买和装备切换
     pub fn draw_shop(&self, medals: i32, owned_weapons: &[WeaponType], current_weapon: WeaponType, bg_scroll_y: f32, scroll_state: &mut ScrollViewState) -> UiAction {
         self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
         let menu_w = SHOP_MENU_WIDTH;
@@ -830,6 +840,7 @@ impl<'a> Ui<'a> {
         action
     }
 
+    /// 绘制游戏结束界面
     pub fn draw_game_over(&self, score: i32, bg_scroll_y: f32) -> UiAction {
         self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
         let menu_w = PAUSE_MENU_WIDTH;
@@ -902,6 +913,7 @@ impl<'a> Ui<'a> {
         UiAction::None
     }
 
+    /// 绘制右上角的暂停按钮
     pub fn draw_pause_button(&self) -> bool {
         let btn_size = PAUSE_BTN_SIZE;
         let x = screen_width() - self.sc.us(btn_size + PAUSE_BTN_MARGIN);

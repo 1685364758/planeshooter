@@ -10,7 +10,7 @@ mod ui;
 mod utils;
 
 use models::*;
-use ui::{Ui, UiAction};
+use ui::{ScrollViewState, Ui, UiAction};
 use utils::*;
 
 /// 绘制启动界面
@@ -84,6 +84,7 @@ async fn draw_splash_screen() {
     }
 }
 
+/// 窗口配置函数，定义游戏窗口的初始属性
 fn window_conf() -> Conf {
     Conf {
         window_title: "刘子铜飞机大战".to_owned(),
@@ -96,6 +97,7 @@ fn window_conf() -> Conf {
     }
 }
 
+/// 游戏主入口函数，负责资源加载、初始化及主循环管理
 #[macroquad::main(window_conf)]
 async fn main() {
     #[cfg(not(any(target_os = "android")))]
@@ -126,6 +128,7 @@ async fn main() {
     let initial_ui_scale = get_recommended_ui_scale();
     let mut sc = Scale::new(initial_ui_scale);
     let mut game = Game::new(&sc, initial_ui_scale);
+    let mut shop_scroll_state = ScrollViewState::new();
 
     play_sound(
         &assets.bgm,
@@ -138,6 +141,7 @@ async fn main() {
     // --- 主循环 ---
     loop {
         let dt = get_frame_time(); // 获取当前帧时间间隔
+        let frame_input = capture_frame_input();
         sc = Scale::new(game.settings.ui_scale);
         let ui = Ui::new(&sc, &assets);
 
@@ -153,7 +157,7 @@ async fn main() {
         }
 
         // 逻辑更新
-        game.update(dt, &sc);
+        game.update(dt, &sc, &frame_input);
 
         // 渲染与交互
         clear_background(BLACK);
@@ -194,7 +198,13 @@ async fn main() {
                 }
             }
             GameState::Shop => {
-                match ui.draw_shop(game.medals, &game.weapon.owned_weapons, game.weapon.weapon_type, game.bg_scroll_y, &mut game.shop_scroll_state) {
+                match ui.draw_shop(
+                    game.medals,
+                    &game.weapon.owned_weapons,
+                    game.weapon.weapon_type,
+                    game.bg_scroll_y,
+                    &mut shop_scroll_state,
+                ) {
                     UiAction::Back => {
                         game.state = game.previous_state;
                     }
