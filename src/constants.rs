@@ -36,6 +36,8 @@ pub const WEAPON_RAPID_PRICE: i32 = 10;
 pub const WEAPON_SPREAD_PRICE: i32 = 20;
 /// 快速葡萄弹武器价格（勋章）
 pub const WEAPON_RAPID_SPREAD_PRICE: i32 = 40;
+/// 消耗品价格（勋章）
+pub const REPAIR_KIT_PRICE: i32 = 15;
 
 /// 玩家宽度
 pub const PLAYER_W: f32 = 100.0;

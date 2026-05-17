@@ -39,7 +39,7 @@ impl ConsumableType {
     /// 获取消耗品价格
     pub fn price(&self) -> i32 {
         match self {
-            ConsumableType::RepairKit => 15,
+            ConsumableType::RepairKit => REPAIR_KIT_PRICE,
         }
     }
 
