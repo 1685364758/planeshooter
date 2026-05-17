@@ -13,74 +13,106 @@ use models::*;
 use ui::{ScrollViewState, Ui, UiAction};
 use utils::*;
 
-/// 绘制启动界面
-async fn draw_splash_screen() {
+/// 绘制启动界面的一帧
+fn draw_splash_frame() {
     let game_title = "The Shitty Plane Shooter Game";
     let author_text = "Heob8r Present";
-    
-    let start_time = get_time();
-    
-    loop {
-        clear_background(BLACK);
-        
-        let sw = screen_width();
-        let sh = screen_height();
-        
-        // 绘制游戏标题
-        let title_font_size = 40.0;
-        let title_dim = measure_text(game_title, None, title_font_size as u16, 1.0);
-        let title_x = (sw - title_dim.width) / 2.0;
-        let title_y = sh * 0.4;
-        draw_text_ex(
-            game_title,
-            title_x,
-            title_y,
-            TextParams {
-                font_size: title_font_size as u16,
-                color: YELLOW,
-                ..Default::default()
-            },
-        );
-        
-        // 绘制作者名
-        let author_font_size = 30.0;
-        let author_dim = measure_text(author_text, None, author_font_size as u16, 1.0);
-        let author_x = (sw - author_dim.width) / 2.0;
-        let author_y = title_y + title_font_size + 60.0;
-        draw_text_ex(
-            author_text,
-            author_x,
-            author_y,
-            TextParams {
-                font_size: author_font_size as u16,
-                color: WHITE,
-                ..Default::default()
-            },
-        );
-        
-        // 绘制加载提示
-        let loading_text = "Loading...";
-        let loading_font_size = 24.0;
-        let loading_dim = measure_text(loading_text, None, loading_font_size as u16, 1.0);
-        let loading_x = (sw - loading_dim.width) / 2.0;
-        let loading_y = sh * 0.8;
-        draw_text_ex(
-            loading_text,
-            loading_x,
-            loading_y,
-            TextParams {
-                font_size: loading_font_size as u16,
-                color: GRAY,
-                ..Default::default()
-            },
-        );
-        
-        next_frame().await;
-        
-        // 至少显示0.5秒
-        if get_time() - start_time > 0.5 {
-            break;
-        }
+
+    clear_background(BLACK);
+
+    let sw = screen_width();
+    let sh = screen_height();
+
+    // 绘制游戏标题
+    let title_font_size = 70.0;
+    let title_dim = measure_text(game_title, None, title_font_size as u16, 1.0);
+    let title_x = (sw - title_dim.width) / 2.0;
+    let title_y = sh * 0.4;
+    draw_text_ex(
+        game_title,
+        title_x,
+        title_y,
+        TextParams {
+            font_size: title_font_size as u16,
+            color: YELLOW,
+            ..Default::default()
+        },
+    );
+
+    // 绘制作者名
+    let author_font_size = 60.0;
+    let author_dim = measure_text(author_text, None, author_font_size as u16, 1.0);
+    let author_x = (sw - author_dim.width) / 2.0;
+    let author_y = title_y + title_font_size + 60.0;
+    draw_text_ex(
+        author_text,
+        author_x,
+        author_y,
+        TextParams {
+            font_size: author_font_size as u16,
+            color: GREEN,
+            ..Default::default()
+        },
+    );
+
+    // 绘制加载提示
+    let loading_text = "Loading...";
+    let loading_font_size = 50.0;
+    let loading_dim = measure_text(loading_text, None, loading_font_size as u16, 1.0);
+    let loading_x = (sw - loading_dim.width) / 2.0;
+    let loading_y = sh * 0.8;
+    draw_text_ex(
+        loading_text,
+        loading_x,
+        loading_y,
+        TextParams {
+            font_size: loading_font_size as u16,
+            color: RED,
+            ..Default::default()
+        },
+    );
+}
+
+/// 提交一帧启动界面
+async fn present_splash_frame() {
+    draw_splash_frame();
+    next_frame().await;
+}
+
+/// 加载游戏资源
+async fn load_assets() -> Assets {
+    present_splash_frame().await;
+    let bg_tex = load_texture("background_2.png").await.unwrap();
+
+    present_splash_frame().await;
+    let player_tex = load_texture("player.png").await.unwrap();
+
+    present_splash_frame().await;
+    let bullet_tex = load_texture("player_bullet.png").await.unwrap();
+
+    present_splash_frame().await;
+    let minion_tex = load_texture("enemy_1.png").await.unwrap();
+
+    present_splash_frame().await;
+    let elite_tex = load_texture("enemy_1.png").await.unwrap();
+
+    present_splash_frame().await;
+    let bgm = load_sound("bgm.ogg").await.unwrap();
+
+    present_splash_frame().await;
+    let font = load_ttf_font("font_ui.otf").await.unwrap();
+
+    let mut enemy_textures = std::collections::HashMap::new();
+    enemy_textures.insert(EnemyType::Minion, minion_tex);
+    enemy_textures.insert(EnemyType::Elite, elite_tex);
+
+    Assets {
+        bg_tex,
+        player_tex,
+        bullet_tex,
+        enemy_textures,
+        bgm,
+        font,
     }
 }
 
@@ -103,27 +135,12 @@ async fn main() {
     #[cfg(not(any(target_os = "android")))]
     macroquad::file::set_pc_assets_folder("assets");
 
-    // --- 启动界面 ---
-    draw_splash_screen().await;
-
-    // --- 资源加载 ---
-    let assets = Assets {
-        bg_tex: load_texture("background_2.png").await.unwrap(),
-        player_tex: load_texture("player.png").await.unwrap(),
-        bullet_tex: load_texture("player_bullet.png").await.unwrap(),
-        enemy_textures: {
-            let mut m = std::collections::HashMap::new();
-            m.insert(
-                EnemyType::Minion,
-                load_texture("enemy_1.png").await.unwrap(),
-            );
-            m.insert(EnemyType::Elite,
-                load_texture("enemy_1.png").await.unwrap());
-            m
-        },
-        bgm: load_sound("bgm.ogg").await.unwrap(),
-        font: load_ttf_font("font_ui.otf").await.unwrap(),
-    };
+    // --- 启动界面与资源加载 ---
+    let start_time = get_time();
+    let assets = load_assets().await;
+    while get_time() - start_time < 1.0 {
+        present_splash_frame().await;
+    }
 
     let initial_ui_scale = get_recommended_ui_scale();
     let mut sc = Scale::new(initial_ui_scale);
