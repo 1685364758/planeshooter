@@ -4,24 +4,16 @@
 use macroquad::prelude::*;
 
 use crate::constants::*;
-use crate::models::{Assets, Game, GameSettings};
-use crate::utils::{is_mouse_in_rect, Scale};
-
-/// 布局对齐方式
-enum Alignment {
-    Start,
-    Center,
-    End,
-}
+use crate::game::{ConsumableType, GameSettings, GameWorld, ShopItemType, WeaponType, SHOP_ITEMS};
+use crate::runtime::{Assets, FrameInput, LayoutContext};
+use crate::utils::is_point_in_rect;
 
 /// 垂直布局辅助器
 struct VBox {
     x: f32,
-    y: f32,
     width: f32,
     spacing: f32,
     current_y: f32,
-    alignment: Alignment,
 }
 
 impl VBox {
@@ -29,27 +21,15 @@ impl VBox {
     fn new(x: f32, y: f32, width: f32, spacing: f32) -> Self {
         Self {
             x,
-            y,
             width,
             spacing,
             current_y: y,
-            alignment: Alignment::Center,
         }
-    }
-
-    /// 设置容器的对齐方式（左、中、右）
-    fn with_alignment(mut self, alignment: Alignment) -> Self {
-        self.alignment = alignment;
-        self
     }
 
     /// 计算下一个元素的 x 坐标
     fn next_x(&self, element_width: f32) -> f32 {
-        match self.alignment {
-            Alignment::Start => self.x,
-            Alignment::Center => self.x + (self.width - element_width) / 2.0,
-            Alignment::End => self.x + self.width - element_width,
-        }
+        self.x + (self.width - element_width) / 2.0
     }
 
     /// 获取当前 y 坐标并前进
@@ -102,23 +82,35 @@ impl ScrollView {
     }
 
     /// 处理输入并更新滚动状态
-    pub fn handle_input(&self, state: &mut ScrollViewState, sc: &Scale) {
-        let (_mx, my) = mouse_position();
+    pub fn handle_input(
+        &self,
+        state: &mut ScrollViewState,
+        layout: &LayoutContext,
+        input: &FrameInput,
+    ) {
+        let (_mx, my) = input.mouse_position;
 
-        let scrollbar_x = self.x + self.width - sc.us(SCROLLBAR_WIDTH);
+        let scrollbar_x = self.x + self.width - layout.ui(SCROLLBAR_WIDTH);
         let scrollbar_y = self.y;
-        let scrollbar_w = sc.us(SCROLLBAR_WIDTH);
+        let scrollbar_w = layout.ui(SCROLLBAR_WIDTH);
         let scrollbar_h = self.height;
 
-        if is_mouse_button_pressed(MouseButton::Left) {
-            if is_mouse_in_rect(scrollbar_x, scrollbar_y, scrollbar_w, scrollbar_h) {
+        if input.mouse_pressed {
+            if is_point_in_rect(
+                input.mouse_position.0,
+                input.mouse_position.1,
+                scrollbar_x,
+                scrollbar_y,
+                scrollbar_w,
+                scrollbar_h,
+            ) {
                 state.is_dragging = true;
                 state.drag_start_y = my;
                 state.drag_start_offset = state.scroll_offset;
             }
         }
 
-        if is_mouse_button_released(MouseButton::Left) {
+        if input.mouse_released {
             state.is_dragging = false;
         }
 
@@ -133,36 +125,61 @@ impl ScrollView {
                 .clamp(0.0, (self.content_height - self.height).max(0.0));
         }
 
-        if is_mouse_in_rect(self.x, self.y, self.width, self.height) {
-            let scroll_wheel = mouse_wheel();
-            state.scroll_offset = (state.scroll_offset - scroll_wheel.1 * 30.0)
+        if is_point_in_rect(
+            input.mouse_position.0,
+            input.mouse_position.1,
+            self.x,
+            self.y,
+            self.width,
+            self.height,
+        ) {
+            state.scroll_offset = (state.scroll_offset - input.mouse_wheel_y * 30.0)
                 .clamp(0.0, (self.content_height - self.height).max(0.0));
         }
     }
 
     /// 绘制滚动条
-    pub fn draw_scrollbar(&self, state: &ScrollViewState, sc: &Scale) {
+    pub fn draw_scrollbar(&self, state: &ScrollViewState, layout: &LayoutContext) {
         if self.content_height <= self.height {
             return;
         }
 
-        let scrollbar_x = self.x + self.width - sc.us(SCROLLBAR_WIDTH);
+        let scrollbar_x = self.x + self.width - layout.ui(SCROLLBAR_WIDTH);
         let scrollbar_y = self.y;
-        let scrollbar_w = sc.us(SCROLLBAR_WIDTH);
+        let scrollbar_w = layout.ui(SCROLLBAR_WIDTH);
         let scrollbar_h = self.height;
 
-        draw_rectangle(scrollbar_x, scrollbar_y, scrollbar_w, scrollbar_h, Color::new(0.1, 0.1, 0.1, 0.8));
+        draw_rectangle(
+            scrollbar_x,
+            scrollbar_y,
+            scrollbar_w,
+            scrollbar_h,
+            Color::new(0.1, 0.1, 0.1, 0.8),
+        );
 
         let thumb_height = (self.height / self.content_height * self.height)
-            .max(sc.us(SCROLLBAR_THUMB_MIN_HEIGHT));
-        let thumb_y = scrollbar_y + (state.scroll_offset / self.content_height * self.height);
+            .max(layout.ui(SCROLLBAR_THUMB_MIN_HEIGHT));
+        let max_offset = (self.content_height - self.height).max(0.0);
+        let thumb_travel = (self.height - thumb_height).max(0.0);
+        let thumb_y = scrollbar_y
+            + if max_offset > 0.0 {
+                state.scroll_offset / max_offset * thumb_travel
+            } else {
+                0.0
+            };
 
-        draw_rectangle(scrollbar_x, thumb_y, scrollbar_w, thumb_height, Color::new(0.5, 0.5, 0.5, 1.0));
+        draw_rectangle(
+            scrollbar_x,
+            thumb_y,
+            scrollbar_w,
+            thumb_height,
+            Color::new(0.5, 0.5, 0.5, 1.0),
+        );
     }
 
     /// 检查内容是否在可见区域内
     pub fn is_visible(&self, state: &ScrollViewState, content_y: f32, content_height: f32) -> bool {
-        content_y + content_height > state.scroll_offset 
+        content_y + content_height > state.scroll_offset
             && content_y < state.scroll_offset + self.height
     }
 
@@ -171,8 +188,6 @@ impl ScrollView {
         self.y + content_y - state.scroll_offset
     }
 }
-
-use crate::models::{WeaponType, ConsumableType, ShopItemType, all_shop_items};
 
 /// UI 操作枚举，用于将点击事件传回主循环
 pub enum UiAction {
@@ -211,19 +226,35 @@ impl Default for ButtonStyle {
 }
 
 pub struct Ui<'a> {
-    sc: &'a Scale,
+    layout: &'a LayoutContext,
     assets: &'a Assets,
+    input: &'a FrameInput,
 }
 
 impl<'a> Ui<'a> {
     /// 创建 UI 渲染器实例
-    pub fn new(sc: &'a Scale, assets: &'a Assets) -> Self {
-        Self { sc, assets }
+    pub fn new(layout: &'a LayoutContext, assets: &'a Assets, input: &'a FrameInput) -> Self {
+        Self {
+            layout,
+            assets,
+            input,
+        }
+    }
+
+    fn is_mouse_in_rect(&self, x: f32, y: f32, width: f32, height: f32) -> bool {
+        is_point_in_rect(
+            self.input.mouse_position.0,
+            self.input.mouse_position.1,
+            x,
+            y,
+            width,
+            height,
+        )
     }
 
     /// 绘制居中标题文本
     pub fn title(&self, text: &str, y: f32, design_size: f32, color: Color) {
-        let font_size = self.sc.font_size(design_size);
+        let font_size = self.layout.font_size(design_size);
         let text_dim = measure_text(text, Some(&self.assets.font), font_size, 1.0);
         draw_text_ex(
             text,
@@ -236,22 +267,6 @@ impl<'a> Ui<'a> {
                 ..Default::default()
             },
         );
-    }
-
-    /// 绘制面板背景
-    pub fn panel(&self, x: f32, y: f32, design_w: f32, design_h: f32, alpha: f32) {
-        draw_rectangle(
-            x,
-            y,
-            self.sc.us(design_w),
-            self.sc.us(design_h),
-            Color::new(0.0, 0.0, 0.0, alpha),
-        );
-    }
-
-    /// 绘制全屏遮罩
-    pub fn overlay(&self, alpha: f32) {
-        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.0, 0.0, 0.0, alpha));
     }
 
     /// 基础按钮：处理绘制并返回是否被点击
@@ -269,9 +284,9 @@ impl<'a> Ui<'a> {
         text: &str,
         style: ButtonStyle,
     ) -> bool {
-        let w = self.sc.us(design_w);
-        let h = self.sc.us(design_h);
-        let hovered = is_mouse_in_rect(x, y, w, h);
+        let w = self.layout.ui(design_w);
+        let h = self.layout.ui(design_h);
+        let hovered = self.is_mouse_in_rect(x, y, w, h);
 
         let bg_color = style
             .bg_color_hover
@@ -280,10 +295,10 @@ impl<'a> Ui<'a> {
 
         draw_rectangle(x, y, w, h, bg_color);
         if let Some(border_color) = style.border_color {
-            draw_rectangle_lines(x, y, w, h, self.sc.us(2.0), border_color);
+            draw_rectangle_lines(x, y, w, h, self.layout.ui(2.0), border_color);
         }
 
-        let font_size = self.sc.font_size(style.text_size);
+        let font_size = self.layout.font_size(style.text_size);
         let text_dim = measure_text(text, Some(&self.assets.font), font_size, 1.0);
         draw_text_ex(
             text,
@@ -297,7 +312,7 @@ impl<'a> Ui<'a> {
             },
         );
 
-        hovered && is_mouse_button_released(MouseButton::Left)
+        hovered && self.input.mouse_released
     }
 
     /// 绘制进度条绘制滑动条并处理逻辑
@@ -312,14 +327,14 @@ impl<'a> Ui<'a> {
         max: f32,
         label: &str,
     ) -> bool {
-        let w = self.sc.us(design_w);
-        let h = self.sc.us(design_h);
+        let w = self.layout.ui(design_w);
+        let h = self.layout.ui(design_h);
 
-        let label_size = self.sc.font_size(24.0);
+        let label_size = self.layout.font_size(24.0);
         draw_text_ex(
             label,
             x,
-            y - self.sc.us(10.0),
+            y - self.layout.ui(10.0),
             TextParams {
                 font: Some(&self.assets.font),
                 font_size: label_size,
@@ -331,23 +346,23 @@ impl<'a> Ui<'a> {
         draw_rectangle(x, y, w, h, GRAY);
         let fill_ratio = ((*value - min) / (max - min)).clamp(0.0, 1.0);
         draw_rectangle(x, y, w * fill_ratio, h, SKYBLUE);
-        draw_rectangle_lines(x, y, w, h, self.sc.us(2.0), WHITE);
+        draw_rectangle_lines(x, y, w, h, self.layout.ui(2.0), WHITE);
 
         let val_text = format!("{:.0}%", *value * 100.0);
         draw_text_ex(
             &val_text,
-            x + w + self.sc.us(10.0),
+            x + w + self.layout.ui(10.0),
             y + h * 0.8,
             TextParams {
                 font: Some(&self.assets.font),
-                font_size: self.sc.font_size(20.0),
+                font_size: self.layout.font_size(20.0),
                 color: WHITE,
                 ..Default::default()
             },
         );
 
-        if is_mouse_button_down(MouseButton::Left) && is_mouse_in_rect(x, y, w, h) {
-            let (mx, _) = mouse_position();
+        if self.input.mouse_down && self.is_mouse_in_rect(x, y, w, h) {
+            let (mx, _) = self.input.mouse_position;
             let new_val = min + ((mx - x) / w).clamp(0.0, 1.0) * (max - min);
             if (new_val - *value).abs() > 0.001 {
                 *value = new_val;
@@ -372,7 +387,7 @@ impl<'a> Ui<'a> {
                 let draw_h = bg_h * scale;
                 let draw_x = (sw - draw_w) / 2.0;
                 let scroll_offset = bg_scroll_y % draw_h;
-                
+
                 // 绘制足够多的副本确保完全覆盖屏幕（从上往下）
                 let mut y = -draw_h + scroll_offset;
                 while y < sh + draw_h {
@@ -392,7 +407,7 @@ impl<'a> Ui<'a> {
             BackgroundMode::Stretch => {
                 // 拉伸模式：拉伸填满，从上往下滚动
                 let scroll_offset = bg_scroll_y % sh;
-                
+
                 // 绘制足够多的副本确保完全覆盖屏幕（从上往下）
                 let mut y = -sh + scroll_offset;
                 while y < sh + sh {
@@ -426,7 +441,7 @@ impl<'a> Ui<'a> {
 
     /// 绘制游戏运行中的实体
     /// 绘制游戏运行时的实际场景（背景、敌人、玩家、HUD）
-    pub fn draw_game_scene(&self, game: &Game) {
+    pub fn draw_game_scene(&self, game: &GameWorld) {
         self.draw_background(game.bg_scroll_y, DEFAULT_BACKGROUND_MODE);
 
         // 绘制敌人
@@ -445,13 +460,13 @@ impl<'a> Ui<'a> {
             }
             // 血条
             if enemy.hp < enemy.max_hp {
-                let bar_y = enemy.y - self.sc.gs(8.0);
-                draw_rectangle(enemy.x, bar_y, enemy.w, self.sc.gs(5.0), RED);
+                let bar_y = enemy.y - self.layout.world(8.0);
+                draw_rectangle(enemy.x, bar_y, enemy.w, self.layout.world(5.0), RED);
                 draw_rectangle(
                     enemy.x,
                     bar_y,
                     enemy.w * (enemy.hp as f32 / enemy.max_hp as f32),
-                    self.sc.gs(5.0),
+                    self.layout.world(5.0),
                     GREEN,
                 );
             }
@@ -491,11 +506,11 @@ impl<'a> Ui<'a> {
         );
 
         // HUD
-        let font_size = self.sc.font_size(30.0);
+        let font_size = self.layout.font_size(30.0);
         draw_text_ex(
             &format!("分数: {}", game.score),
-            self.sc.us(10.0),
-            self.sc.us(30.0),
+            self.layout.ui(10.0),
+            self.layout.ui(30.0),
             TextParams {
                 font: Some(&self.assets.font),
                 font_size,
@@ -505,8 +520,8 @@ impl<'a> Ui<'a> {
         );
         draw_text_ex(
             &format!("生命: {}", game.player.hp),
-            self.sc.us(10.0),
-            self.sc.us(65.0),
+            self.layout.ui(10.0),
+            self.layout.ui(65.0),
             TextParams {
                 font: Some(&self.assets.font),
                 font_size,
@@ -516,8 +531,8 @@ impl<'a> Ui<'a> {
         );
         draw_text_ex(
             &format!("勋章: {}", game.medals),
-            self.sc.us(10.0),
-            self.sc.us(100.0),
+            self.layout.ui(10.0),
+            self.layout.ui(100.0),
             TextParams {
                 font: Some(&self.assets.font),
                 font_size,
@@ -526,9 +541,9 @@ impl<'a> Ui<'a> {
             },
         );
         draw_text_ex(
-            &format!("武器: {}", game.weapon.weapon_type.name()),
-            self.sc.us(10.0),
-            self.sc.us(135.0),
+            &format!("武器: {}", game.weapon.current.name()),
+            self.layout.ui(10.0),
+            self.layout.ui(135.0),
             TextParams {
                 font: Some(&self.assets.font),
                 font_size,
@@ -541,25 +556,48 @@ impl<'a> Ui<'a> {
     /// 绘制主菜单界面并返回用户的操作结果
     pub fn draw_main_menu(&self, bg_scroll_y: f32) -> UiAction {
         self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
-        
+
         // 标题（使用新的 title 辅助函数）
         self.title("刘子铜飞机大战", screen_height() * 0.25, 60.0, YELLOW);
 
         // 使用 VBox 布局按钮
         let btn_w = MENU_BUTTON_WIDTH;
         let btn_h = MENU_BUTTON_HEIGHT;
-        let menu_width = self.sc.us(btn_w);
+        let menu_width = self.layout.ui(btn_w);
         let menu_x = (screen_width() - menu_width) / 2.0;
-        
-        let mut vbox = VBox::new(menu_x, screen_height() * 0.45, menu_width, self.sc.us(MENU_BUTTON_SPACING));
-        
-        if self.button(vbox.next_x(menu_width), vbox.next_y(self.sc.us(btn_h)), btn_w, btn_h, "开始游戏") {
+
+        let mut vbox = VBox::new(
+            menu_x,
+            screen_height() * 0.45,
+            menu_width,
+            self.layout.ui(MENU_BUTTON_SPACING),
+        );
+
+        if self.button(
+            vbox.next_x(menu_width),
+            vbox.next_y(self.layout.ui(btn_h)),
+            btn_w,
+            btn_h,
+            "开始游戏",
+        ) {
             return UiAction::StartGame;
         }
-        if self.button(vbox.next_x(menu_width), vbox.next_y(self.sc.us(btn_h)), btn_w, btn_h, "游戏设置") {
+        if self.button(
+            vbox.next_x(menu_width),
+            vbox.next_y(self.layout.ui(btn_h)),
+            btn_w,
+            btn_h,
+            "游戏设置",
+        ) {
             return UiAction::OpenSettings;
         }
-        if self.button(vbox.next_x(menu_width), vbox.next_y(self.sc.us(btn_h)), btn_w, btn_h, "退出游戏") {
+        if self.button(
+            vbox.next_x(menu_width),
+            vbox.next_y(self.layout.ui(btn_h)),
+            btn_w,
+            btn_h,
+            "退出游戏",
+        ) {
             return UiAction::Quit;
         }
 
@@ -571,22 +609,22 @@ impl<'a> Ui<'a> {
         self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
         let menu_w = SETTINGS_MENU_WIDTH;
         let menu_h = SETTINGS_MENU_HEIGHT;
-        let x = (screen_width() - self.sc.us(menu_w)) / 2.0;
-        let y = (screen_height() - self.sc.us(menu_h)) / 2.0;
+        let x = (screen_width() - self.layout.ui(menu_w)) / 2.0;
+        let y = (screen_height() - self.layout.ui(menu_h)) / 2.0;
 
         draw_rectangle(
             x,
             y,
-            self.sc.us(menu_w),
-            self.sc.us(menu_h),
+            self.layout.ui(menu_w),
+            self.layout.ui(menu_h),
             Color::new(0.0, 0.0, 0.0, 0.9),
         );
 
         let mut changed = false;
-        let slider_x = x + self.sc.us(20.0);
+        let slider_x = x + self.layout.ui(20.0);
         changed |= self.slider(
             slider_x,
-            y + self.sc.us(50.0),
+            y + self.layout.ui(50.0),
             SLIDER_WIDTH,
             SLIDER_HEIGHT,
             &mut settings.master_volume,
@@ -596,7 +634,7 @@ impl<'a> Ui<'a> {
         );
         changed |= self.slider(
             slider_x,
-            y + self.sc.us(110.0),
+            y + self.layout.ui(110.0),
             SLIDER_WIDTH,
             SLIDER_HEIGHT,
             &mut settings.bgm_volume,
@@ -606,7 +644,7 @@ impl<'a> Ui<'a> {
         );
         changed |= self.slider(
             slider_x,
-            y + self.sc.us(170.0),
+            y + self.layout.ui(170.0),
             SLIDER_WIDTH,
             SLIDER_HEIGHT,
             &mut settings.ui_scale,
@@ -617,8 +655,8 @@ impl<'a> Ui<'a> {
 
         let mut action = UiAction::None;
         if self.button(
-            x + (self.sc.us(menu_w - MENU_BUTTON_WIDTH)) / 2.0,
-            y + self.sc.us(310.0),
+            x + (self.layout.ui(menu_w - MENU_BUTTON_WIDTH)) / 2.0,
+            y + self.layout.ui(310.0),
             MENU_BUTTON_WIDTH,
             MENU_BUTTON_HEIGHT,
             "返回",
@@ -640,21 +678,21 @@ impl<'a> Ui<'a> {
         );
         let menu_w = PAUSE_MENU_WIDTH;
         let menu_h = PAUSE_MENU_HEIGHT + 70.0;
-        let x = (screen_width() - self.sc.us(menu_w)) / 2.0;
-        let y = (screen_height() - self.sc.us(menu_h)) / 2.0;
+        let x = (screen_width() - self.layout.ui(menu_w)) / 2.0;
+        let y = (screen_height() - self.layout.ui(menu_h)) / 2.0;
 
         draw_rectangle(
             x,
             y,
-            self.sc.us(menu_w),
-            self.sc.us(menu_h),
+            self.layout.ui(menu_w),
+            self.layout.ui(menu_h),
             Color::new(0.0, 0.0, 0.0, 0.8),
         );
 
-        let btn_x = x + (self.sc.us(menu_w - MENU_BUTTON_WIDTH)) / 2.0;
+        let btn_x = x + (self.layout.ui(menu_w - MENU_BUTTON_WIDTH)) / 2.0;
         if self.button(
             btn_x,
-            y + self.sc.us(60.0),
+            y + self.layout.ui(60.0),
             MENU_BUTTON_WIDTH,
             MENU_BUTTON_HEIGHT,
             "继续游戏",
@@ -663,7 +701,7 @@ impl<'a> Ui<'a> {
         }
         if self.button(
             btn_x,
-            y + self.sc.us(120.0),
+            y + self.layout.ui(120.0),
             MENU_BUTTON_WIDTH,
             MENU_BUTTON_HEIGHT,
             "商店",
@@ -672,7 +710,7 @@ impl<'a> Ui<'a> {
         }
         if self.button(
             btn_x,
-            y + self.sc.us(180.0),
+            y + self.layout.ui(180.0),
             MENU_BUTTON_WIDTH,
             MENU_BUTTON_HEIGHT,
             "游戏设置",
@@ -681,7 +719,7 @@ impl<'a> Ui<'a> {
         }
         if self.button(
             btn_x,
-            y + self.sc.us(240.0),
+            y + self.layout.ui(240.0),
             MENU_BUTTON_WIDTH,
             MENU_BUTTON_HEIGHT,
             "返回主菜单",
@@ -693,28 +731,35 @@ impl<'a> Ui<'a> {
     }
 
     /// 绘制商店界面，支持商品列表滚动、购买和装备切换
-    pub fn draw_shop(&self, medals: i32, owned_weapons: &[WeaponType], current_weapon: WeaponType, bg_scroll_y: f32, scroll_state: &mut ScrollViewState) -> UiAction {
+    pub fn draw_shop(
+        &self,
+        medals: i32,
+        owned_weapons: &[WeaponType],
+        current_weapon: WeaponType,
+        bg_scroll_y: f32,
+        scroll_state: &mut ScrollViewState,
+    ) -> UiAction {
         self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
         let menu_w = SHOP_MENU_WIDTH;
         let menu_h = SHOP_MENU_HEIGHT + 50.0;
-        let x = (screen_width() - self.sc.us(menu_w)) / 2.0;
-        let y = (screen_height() - self.sc.us(menu_h)) / 2.0;
+        let x = (screen_width() - self.layout.ui(menu_w)) / 2.0;
+        let y = (screen_height() - self.layout.ui(menu_h)) / 2.0;
 
         draw_rectangle(
             x,
             y,
-            self.sc.us(menu_w),
-            self.sc.us(menu_h),
+            self.layout.ui(menu_w),
+            self.layout.ui(menu_h),
             Color::new(0.0, 0.0, 0.0, 0.9),
         );
 
-        self.title("商店", y + self.sc.us(30.0), 45.0, GOLD);
+        self.title("商店", y + self.layout.ui(30.0), 45.0, GOLD);
 
-        let font_size = self.sc.font_size(30.0);
+        let font_size = self.layout.font_size(30.0);
         draw_text_ex(
             &format!("当前勋章: {}", medals),
-            x + self.sc.us(20.0),
-            y + self.sc.us(80.0),
+            x + self.layout.ui(20.0),
+            y + self.layout.ui(80.0),
             TextParams {
                 font: Some(&self.assets.font),
                 font_size,
@@ -723,34 +768,40 @@ impl<'a> Ui<'a> {
             },
         );
 
-        let scroll_view_x = x + self.sc.us(20.0);
-        let scroll_view_y = y + self.sc.us(100.0);
-        let scroll_view_w = self.sc.us(menu_w) - self.sc.us(40.0);
-        let scroll_view_h = self.sc.us(menu_h) - self.sc.us(180.0);
+        let scroll_view_x = x + self.layout.ui(20.0);
+        let scroll_view_y = y + self.layout.ui(100.0);
+        let scroll_view_w = self.layout.ui(menu_w) - self.layout.ui(40.0);
+        let scroll_view_h = self.layout.ui(menu_h) - self.layout.ui(180.0);
 
-        let items = all_shop_items();
-        let item_h = self.sc.us(SHOP_ITEM_HEIGHT);
-        let item_spacing = self.sc.us(SHOP_ITEM_SPACING);
+        let items = SHOP_ITEMS;
+        let item_h = self.layout.ui(SHOP_ITEM_HEIGHT);
+        let item_spacing = self.layout.ui(SHOP_ITEM_SPACING);
         let content_height = items.len() as f32 * (item_h + item_spacing) - item_spacing;
 
-        let scroll_view = ScrollView::new(scroll_view_x, scroll_view_y, scroll_view_w, scroll_view_h, content_height);
-        scroll_view.handle_input(scroll_state, self.sc);
-        
+        let scroll_view = ScrollView::new(
+            scroll_view_x,
+            scroll_view_y,
+            scroll_view_w,
+            scroll_view_h,
+            content_height,
+        );
+        scroll_view.handle_input(scroll_state, self.layout, self.input);
+
         let mut action = UiAction::None;
-        let btn_w = scroll_view_w - self.sc.us(SCROLLBAR_WIDTH + SCROLLBAR_PADDING);
-        
+        let btn_w = scroll_view_w - self.layout.ui(SCROLLBAR_WIDTH + SCROLLBAR_PADDING);
+
         for (i, item) in items.iter().enumerate() {
             let item_y_content = i as f32 * (item_h + item_spacing);
-            
+
             if scroll_view.is_visible(scroll_state, item_y_content, item_h) {
                 let item_y_visible = scroll_view.visible_y(scroll_state, item_y_content);
                 let price = item.price();
-                
-                let (bg_color, btn_text, text_color, _can_buy) = match item {
+
+                let (bg_color, btn_text, text_color) = match item {
                     ShopItemType::Weapon(weapon) => {
                         let owned = owned_weapons.contains(weapon);
                         let equipped = current_weapon == *weapon;
-                        
+
                         let bg_color = if equipped {
                             Color::new(0.0, 0.6, 0.0, 1.0)
                         } else if owned {
@@ -760,52 +811,72 @@ impl<'a> Ui<'a> {
                         } else {
                             Color::new(0.2, 0.1, 0.1, 1.0)
                         };
-                        
+
                         let btn_text = if equipped {
                             format!("{} ✓ ({})", weapon.name(), weapon.description())
                         } else if owned {
                             format!("{} [装备] ({})", weapon.name(), weapon.description())
                         } else {
-                            format!("{} [{} 勋章] ({})", weapon.name(), price, weapon.description())
+                            format!(
+                                "{} [{} 勋章] ({})",
+                                weapon.name(),
+                                price,
+                                weapon.description()
+                            )
                         };
-                        
-                        let text_color = if owned { WHITE } else if medals >= price { YELLOW } else { GRAY };
-                        let can_buy = !owned && medals >= price;
-                        
-                        (bg_color, btn_text, text_color, can_buy)
-                    },
+
+                        let text_color = if owned {
+                            WHITE
+                        } else if medals >= price {
+                            YELLOW
+                        } else {
+                            GRAY
+                        };
+                        (bg_color, btn_text, text_color)
+                    }
                     ShopItemType::Consumable(consumable) => {
                         let bg_color = if medals >= price {
                             Color::new(0.3, 0.2, 0.1, 1.0)
                         } else {
                             Color::new(0.2, 0.1, 0.1, 1.0)
                         };
-                        
-                        let btn_text = format!("{} [{} 勋章] ({})", consumable.name(), price, consumable.description());
+
+                        let btn_text = format!(
+                            "{} [{} 勋章] ({})",
+                            consumable.name(),
+                            price,
+                            consumable.description()
+                        );
                         let text_color = if medals >= price { GOLD } else { GRAY };
-                        let can_buy = medals >= price;
-                        
-                        (bg_color, btn_text, text_color, can_buy)
+                        (bg_color, btn_text, text_color)
                     }
                 };
 
                 draw_rectangle(scroll_view.x, item_y_visible, btn_w, item_h, bg_color);
-                draw_rectangle_lines(scroll_view.x, item_y_visible, btn_w, item_h, self.sc.us(2.0), WHITE);
+                draw_rectangle_lines(
+                    scroll_view.x,
+                    item_y_visible,
+                    btn_w,
+                    item_h,
+                    self.layout.ui(2.0),
+                    WHITE,
+                );
 
                 draw_text_ex(
                     &btn_text,
-                    scroll_view.x + self.sc.us(10.0),
+                    scroll_view.x + self.layout.ui(10.0),
                     item_y_visible + item_h * 0.7,
                     TextParams {
                         font: Some(&self.assets.font),
-                        font_size: self.sc.font_size(24.0),
+                        font_size: self.layout.font_size(24.0),
                         color: text_color,
                         ..Default::default()
                     },
                 );
 
-                if is_mouse_button_released(MouseButton::Left) 
-                    && is_mouse_in_rect(scroll_view.x, item_y_visible, btn_w, item_h) {
+                if self.input.mouse_released
+                    && self.is_mouse_in_rect(scroll_view.x, item_y_visible, btn_w, item_h)
+                {
                     match item {
                         ShopItemType::Weapon(weapon) => {
                             let owned = owned_weapons.contains(weapon);
@@ -814,7 +885,7 @@ impl<'a> Ui<'a> {
                             } else if medals >= price {
                                 action = UiAction::BuyWeapon(*weapon);
                             }
-                        },
+                        }
                         ShopItemType::Consumable(consumable) => {
                             if medals >= price {
                                 action = UiAction::BuyConsumable(*consumable);
@@ -825,11 +896,11 @@ impl<'a> Ui<'a> {
             }
         }
 
-        scroll_view.draw_scrollbar(scroll_state, self.sc);
+        scroll_view.draw_scrollbar(scroll_state, self.layout);
 
         if self.button(
-            x + (self.sc.us(menu_w - MENU_BUTTON_WIDTH)) / 2.0,
-            y + self.sc.us(menu_h) - self.sc.us(MENU_BUTTON_HEIGHT + 20.0),
+            x + (self.layout.ui(menu_w - MENU_BUTTON_WIDTH)) / 2.0,
+            y + self.layout.ui(menu_h) - self.layout.ui(MENU_BUTTON_HEIGHT + 20.0),
             MENU_BUTTON_WIDTH,
             MENU_BUTTON_HEIGHT,
             "返回",
@@ -845,24 +916,24 @@ impl<'a> Ui<'a> {
         self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
         let menu_w = PAUSE_MENU_WIDTH;
         let menu_h = PAUSE_MENU_HEIGHT;
-        let x = (screen_width() - self.sc.us(menu_w)) / 2.0;
-        let y = (screen_height() - self.sc.us(menu_h)) / 2.0;
+        let x = (screen_width() - self.layout.ui(menu_w)) / 2.0;
+        let y = (screen_height() - self.layout.ui(menu_h)) / 2.0;
 
         draw_rectangle(
             x,
             y,
-            self.sc.us(menu_w),
-            self.sc.us(menu_h),
+            self.layout.ui(menu_w),
+            self.layout.ui(menu_h),
             Color::new(0.0, 0.0, 0.0, 0.8),
         );
 
         let over_text = "游戏结束";
-        let font_size = self.sc.font_size(40.0);
+        let font_size = self.layout.font_size(40.0);
         let dim = measure_text(over_text, Some(&self.assets.font), font_size, 1.0);
         draw_text_ex(
             over_text,
-            x + (self.sc.us(menu_w) - dim.width) / 2.0,
-            y + self.sc.us(40.0),
+            x + (self.layout.ui(menu_w) - dim.width) / 2.0,
+            y + self.layout.ui(40.0),
             TextParams {
                 font: Some(&self.assets.font),
                 font_size,
@@ -875,25 +946,25 @@ impl<'a> Ui<'a> {
         let s_dim = measure_text(
             &score_text,
             Some(&self.assets.font),
-            self.sc.font_size(24.0),
+            self.layout.font_size(24.0),
             1.0,
         );
         draw_text_ex(
             &score_text,
-            x + (self.sc.us(menu_w) - s_dim.width) / 2.0,
-            y + self.sc.us(80.0),
+            x + (self.layout.ui(menu_w) - s_dim.width) / 2.0,
+            y + self.layout.ui(80.0),
             TextParams {
                 font: Some(&self.assets.font),
-                font_size: self.sc.font_size(24.0),
+                font_size: self.layout.font_size(24.0),
                 color: YELLOW,
                 ..Default::default()
             },
         );
 
-        let btn_x = x + (self.sc.us(menu_w - MENU_BUTTON_WIDTH)) / 2.0;
+        let btn_x = x + (self.layout.ui(menu_w - MENU_BUTTON_WIDTH)) / 2.0;
         if self.button(
             btn_x,
-            y + self.sc.us(120.0),
+            y + self.layout.ui(120.0),
             MENU_BUTTON_WIDTH,
             MENU_BUTTON_HEIGHT,
             "再来一场",
@@ -902,7 +973,7 @@ impl<'a> Ui<'a> {
         }
         if self.button(
             btn_x,
-            y + self.sc.us(180.0),
+            y + self.layout.ui(180.0),
             MENU_BUTTON_WIDTH,
             MENU_BUTTON_HEIGHT,
             "返回主菜单",
@@ -916,8 +987,8 @@ impl<'a> Ui<'a> {
     /// 绘制右上角的暂停按钮
     pub fn draw_pause_button(&self) -> bool {
         let btn_size = PAUSE_BTN_SIZE;
-        let x = screen_width() - self.sc.us(btn_size + PAUSE_BTN_MARGIN);
-        let y = self.sc.us(PAUSE_BTN_MARGIN);
+        let x = screen_width() - self.layout.ui(btn_size + PAUSE_BTN_MARGIN);
+        let y = self.layout.ui(PAUSE_BTN_MARGIN);
 
         // 使用自定义样式的按钮
         self.button_with_style(

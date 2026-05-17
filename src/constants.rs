@@ -101,6 +101,7 @@ pub const UI_SCALE_MIN: f32 = 0.5;
 pub const UI_SCALE_MAX: f32 = 2.0;
 
 /// 背景填充模式
+#[allow(dead_code)]
 #[derive(Copy, Clone, PartialEq, Debug)]
 pub enum BackgroundMode {
     /// 填充模式：保持比例居中显示，可能有黑边
