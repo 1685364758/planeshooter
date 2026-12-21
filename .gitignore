@@ -1,12 +1,12 @@
 /target
-/assets
+# /assets
 /_release
 /.vscode
 /.codebuddy
 *.ps1
-*.ico
+# *.ico
 GEMINI.md
-/android_res
+# /android_res
 /_font
 
 release.keystore

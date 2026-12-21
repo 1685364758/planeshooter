@@ -3,6 +3,7 @@ use macroquad::prelude::*;
 use std::collections::HashMap;
 
 use crate::game::EnemyType;
+use crate::runtime::UiFont;
 
 pub struct Assets {
     pub bg_tex: Texture2D,
@@ -10,11 +11,14 @@ pub struct Assets {
     pub bullet_tex: Texture2D,
     pub enemy_textures: HashMap<EnemyType, Texture2D>,
     pub bgm: Sound,
-    pub font: Font,
+    pub font: UiFont,
 }
 
 impl Assets {
-    pub async fn load_with_progress(mut present_progress: impl FnMut() -> ()) -> Self {
+    pub async fn load_with_progress(
+        font: UiFont,
+        mut present_progress: impl FnMut() -> (),
+    ) -> Self {
         present_progress();
         next_frame().await;
         let bg_tex = load_texture("background_2.png").await.unwrap();
@@ -38,10 +42,6 @@ impl Assets {
         present_progress();
         next_frame().await;
         let bgm = load_sound("bgm.ogg").await.unwrap();
-
-        present_progress();
-        next_frame().await;
-        let font = load_ttf_font("font_ui.otf").await.unwrap();
 
         let mut enemy_textures = HashMap::new();
         enemy_textures.insert(EnemyType::Minion, minion_tex);

@@ -5,7 +5,7 @@ use macroquad::prelude::*;
 
 use crate::constants::*;
 use crate::game::{ConsumableType, GameSettings, GameWorld, ShopItemType, WeaponType, SHOP_ITEMS};
-use crate::runtime::{Assets, FrameInput, LayoutContext};
+use crate::runtime::{draw_text_ex, measure_text, Assets, FrameInput, LayoutContext, TextParams};
 use crate::utils::is_point_in_rect;
 
 /// 垂直布局辅助器
@@ -255,16 +255,15 @@ impl<'a> Ui<'a> {
     /// 绘制居中标题文本
     pub fn title(&self, text: &str, y: f32, design_size: f32, color: Color) {
         let font_size = self.layout.font_size(design_size);
-        let text_dim = measure_text(text, Some(&self.assets.font), font_size, 1.0);
+        let text_dim = measure_text(text, &self.assets.font, font_size, 1.0);
         draw_text_ex(
             text,
             (screen_width() - text_dim.width) / 2.0,
             y,
             TextParams {
-                font: Some(&self.assets.font),
+                font: &self.assets.font,
                 font_size,
                 color,
-                ..Default::default()
             },
         );
     }
@@ -299,16 +298,15 @@ impl<'a> Ui<'a> {
         }
 
         let font_size = self.layout.font_size(style.text_size);
-        let text_dim = measure_text(text, Some(&self.assets.font), font_size, 1.0);
+        let text_dim = measure_text(text, &self.assets.font, font_size, 1.0);
         draw_text_ex(
             text,
             x + (w - text_dim.width) / 2.0,
             y + (h - font_size as f32) / 2.0 + font_size as f32 * 0.7,
             TextParams {
-                font: Some(&self.assets.font),
+                font: &self.assets.font,
                 font_size,
                 color: style.text_color,
-                ..Default::default()
             },
         );
 
@@ -336,10 +334,9 @@ impl<'a> Ui<'a> {
             x,
             y - self.layout.ui(10.0),
             TextParams {
-                font: Some(&self.assets.font),
+                font: &self.assets.font,
                 font_size: label_size,
                 color: WHITE,
-                ..Default::default()
             },
         );
 
@@ -354,10 +351,9 @@ impl<'a> Ui<'a> {
             x + w + self.layout.ui(10.0),
             y + h * 0.8,
             TextParams {
-                font: Some(&self.assets.font),
+                font: &self.assets.font,
                 font_size: self.layout.font_size(20.0),
                 color: WHITE,
-                ..Default::default()
             },
         );
 
@@ -512,10 +508,9 @@ impl<'a> Ui<'a> {
             self.layout.ui(10.0),
             self.layout.ui(30.0),
             TextParams {
-                font: Some(&self.assets.font),
+                font: &self.assets.font,
                 font_size,
                 color: YELLOW,
-                ..Default::default()
             },
         );
         draw_text_ex(
@@ -523,10 +518,9 @@ impl<'a> Ui<'a> {
             self.layout.ui(10.0),
             self.layout.ui(65.0),
             TextParams {
-                font: Some(&self.assets.font),
+                font: &self.assets.font,
                 font_size,
                 color: RED,
-                ..Default::default()
             },
         );
         draw_text_ex(
@@ -534,10 +528,9 @@ impl<'a> Ui<'a> {
             self.layout.ui(10.0),
             self.layout.ui(100.0),
             TextParams {
-                font: Some(&self.assets.font),
+                font: &self.assets.font,
                 font_size,
                 color: GOLD,
-                ..Default::default()
             },
         );
         draw_text_ex(
@@ -545,10 +538,9 @@ impl<'a> Ui<'a> {
             self.layout.ui(10.0),
             self.layout.ui(135.0),
             TextParams {
-                font: Some(&self.assets.font),
+                font: &self.assets.font,
                 font_size,
                 color: SKYBLUE,
-                ..Default::default()
             },
         );
     }
@@ -761,10 +753,9 @@ impl<'a> Ui<'a> {
             x + self.layout.ui(20.0),
             y + self.layout.ui(80.0),
             TextParams {
-                font: Some(&self.assets.font),
+                font: &self.assets.font,
                 font_size,
                 color: WHITE,
-                ..Default::default()
             },
         );
 
@@ -867,10 +858,9 @@ impl<'a> Ui<'a> {
                     scroll_view.x + self.layout.ui(10.0),
                     item_y_visible + item_h * 0.7,
                     TextParams {
-                        font: Some(&self.assets.font),
+                        font: &self.assets.font,
                         font_size: self.layout.font_size(24.0),
                         color: text_color,
-                        ..Default::default()
                     },
                 );
 
@@ -929,23 +919,22 @@ impl<'a> Ui<'a> {
 
         let over_text = "游戏结束";
         let font_size = self.layout.font_size(40.0);
-        let dim = measure_text(over_text, Some(&self.assets.font), font_size, 1.0);
+        let dim = measure_text(over_text, &self.assets.font, font_size, 1.0);
         draw_text_ex(
             over_text,
             x + (self.layout.ui(menu_w) - dim.width) / 2.0,
             y + self.layout.ui(40.0),
             TextParams {
-                font: Some(&self.assets.font),
+                font: &self.assets.font,
                 font_size,
                 color: RED,
-                ..Default::default()
             },
         );
 
         let score_text = format!("最终分数: {}", score);
         let s_dim = measure_text(
             &score_text,
-            Some(&self.assets.font),
+            &self.assets.font,
             self.layout.font_size(24.0),
             1.0,
         );
@@ -954,10 +943,9 @@ impl<'a> Ui<'a> {
             x + (self.layout.ui(menu_w) - s_dim.width) / 2.0,
             y + self.layout.ui(80.0),
             TextParams {
-                font: Some(&self.assets.font),
+                font: &self.assets.font,
                 font_size: self.layout.font_size(24.0),
                 color: YELLOW,
-                ..Default::default()
             },
         );
 

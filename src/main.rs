@@ -11,10 +11,13 @@ mod ui;
 mod utils;
 
 use app::App;
-use runtime::{capture_frame_input, get_recommended_ui_scale, Assets, LayoutContext};
+use runtime::{
+    capture_frame_input, draw_text_ex, get_recommended_ui_scale, measure_text, Assets,
+    LayoutContext, TextParams, UiFont,
+};
 
 /// 绘制启动界面的一帧
-fn draw_splash_frame() {
+fn draw_splash_frame(font: &UiFont) {
     let game_title = "The Shitty Plane Shooter Game";
     let author_text = "Heob8r Present";
 
@@ -25,7 +28,7 @@ fn draw_splash_frame() {
 
     // 绘制游戏标题
     let title_font_size = 70.0;
-    let title_dim = measure_text(game_title, None, title_font_size as u16, 1.0);
+    let title_dim = measure_text(game_title, font, title_font_size as u16, 1.0);
     let title_x = (sw - title_dim.width) / 2.0;
     let title_y = sh * 0.4;
     draw_text_ex(
@@ -33,15 +36,15 @@ fn draw_splash_frame() {
         title_x,
         title_y,
         TextParams {
+            font,
             font_size: title_font_size as u16,
             color: YELLOW,
-            ..Default::default()
         },
     );
 
     // 绘制作者名
     let author_font_size = 60.0;
-    let author_dim = measure_text(author_text, None, author_font_size as u16, 1.0);
+    let author_dim = measure_text(author_text, font, author_font_size as u16, 1.0);
     let author_x = (sw - author_dim.width) / 2.0;
     let author_y = title_y + title_font_size + 60.0;
     draw_text_ex(
@@ -49,16 +52,16 @@ fn draw_splash_frame() {
         author_x,
         author_y,
         TextParams {
+            font,
             font_size: author_font_size as u16,
             color: GREEN,
-            ..Default::default()
         },
     );
 
     // 绘制加载提示
     let loading_text = "Loading...";
     let loading_font_size = 50.0;
-    let loading_dim = measure_text(loading_text, None, loading_font_size as u16, 1.0);
+    let loading_dim = measure_text(loading_text, font, loading_font_size as u16, 1.0);
     let loading_x = (sw - loading_dim.width) / 2.0;
     let loading_y = sh * 0.8;
     draw_text_ex(
@@ -66,9 +69,9 @@ fn draw_splash_frame() {
         loading_x,
         loading_y,
         TextParams {
+            font,
             font_size: loading_font_size as u16,
             color: RED,
-            ..Default::default()
         },
     );
 }
@@ -93,10 +96,11 @@ async fn main() {
     macroquad::file::set_pc_assets_folder("assets");
 
     // --- 启动界面与资源加载 ---
+    let font = UiFont::new();
     let start_time = get_time();
-    let assets = Assets::load_with_progress(draw_splash_frame).await;
+    let assets = Assets::load_with_progress(font.clone(), || draw_splash_frame(&font)).await;
     while get_time() - start_time < 1.0 {
-        draw_splash_frame();
+        draw_splash_frame(&font);
         next_frame().await;
     }
 
