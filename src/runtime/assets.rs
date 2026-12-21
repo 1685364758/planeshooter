@@ -21,23 +21,23 @@ impl Assets {
     ) -> Self {
         present_progress();
         next_frame().await;
-        let bg_tex = load_texture("background_2.png").await.unwrap();
+        let bg_tex = load_texture("background_2.webp").await.unwrap();
 
         present_progress();
         next_frame().await;
-        let player_tex = load_texture("player.png").await.unwrap();
+        let player_tex = load_texture("player.webp").await.unwrap();
 
         present_progress();
         next_frame().await;
-        let bullet_tex = load_texture("player_bullet.png").await.unwrap();
+        let bullet_tex = load_texture("player_bullet.webp").await.unwrap();
 
         present_progress();
         next_frame().await;
-        let minion_tex = load_texture("enemy_1.png").await.unwrap();
+        let minion_tex = load_texture("enemy_1.webp").await.unwrap();
 
         present_progress();
         next_frame().await;
-        let elite_tex = load_texture("enemy_1.png").await.unwrap();
+        let elite_tex = load_texture("enemy_1.webp").await.unwrap();
 
         present_progress();
         next_frame().await;

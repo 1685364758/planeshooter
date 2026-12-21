@@ -21,6 +21,7 @@ winres = "0.1"
 # === 依赖项 ===
 [dependencies]
 macroquad = { version = "0.4", features = ["audio"] }
+image = { version = "0.24", default-features = false, features = ["webp"] } # 不然支持不了webp图片
 
 [package.metadata.android]
 # 指定应用包名
