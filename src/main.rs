@@ -28,8 +28,8 @@ fn draw_splash_frame(font: &UiFont) {
 
     // 绘制游戏标题
     let title_font_size = 70.0;
-    let title_dim = measure_text(game_title, font, title_font_size as u16, 1.0);
-    let title_x = (sw - title_dim.width) / 2.0;
+    let title_w = measure_text(game_title, font, title_font_size as u16);
+    let title_x = (sw - title_w) / 2.0;
     let title_y = sh * 0.4;
     draw_text_ex(
         game_title,
@@ -44,8 +44,8 @@ fn draw_splash_frame(font: &UiFont) {
 
     // 绘制作者名
     let author_font_size = 60.0;
-    let author_dim = measure_text(author_text, font, author_font_size as u16, 1.0);
-    let author_x = (sw - author_dim.width) / 2.0;
+    let author_w = measure_text(author_text, font, author_font_size as u16);
+    let author_x = (sw - author_w) / 2.0;
     let author_y = title_y + title_font_size + 60.0;
     draw_text_ex(
         author_text,
@@ -61,8 +61,8 @@ fn draw_splash_frame(font: &UiFont) {
     // 绘制加载提示
     let loading_text = "Loading...";
     let loading_font_size = 50.0;
-    let loading_dim = measure_text(loading_text, font, loading_font_size as u16, 1.0);
-    let loading_x = (sw - loading_dim.width) / 2.0;
+    let loading_w = measure_text(loading_text, font, loading_font_size as u16);
+    let loading_x = (sw - loading_w) / 2.0;
     let loading_y = sh * 0.8;
     draw_text_ex(
         loading_text,

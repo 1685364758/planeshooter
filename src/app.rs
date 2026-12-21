@@ -1,7 +1,7 @@
 use macroquad::audio::{play_sound, set_sound_volume, PlaySoundParams};
 use macroquad::prelude::*;
 
-use crate::game::{ConsumableType, GameSettings, GameWorld, WeaponType};
+use crate::game::{GameSettings, GameWorld};
 use crate::runtime::{Assets, FrameInput, LayoutContext};
 use crate::ui::{ScrollViewState, Ui, UiAction};
 
@@ -80,7 +80,7 @@ impl App {
     }
 
     fn handle_main_menu(&mut self, ui: Ui<'_>, layout: &LayoutContext) {
-        match ui.draw_main_menu(self.world.bg_scroll_y) {
+        match ui.draw_main_menu(self.world.bg_scroll_y()) {
             UiAction::StartGame => {
                 self.world.reset(layout);
                 self.state = GameState::Playing;
@@ -120,59 +120,42 @@ impl App {
 
     fn handle_shop(&mut self, ui: Ui<'_>) {
         match ui.draw_shop(
-            self.world.medals,
-            &self.world.weapon.owned,
-            self.world.weapon.current,
-            self.world.bg_scroll_y,
+            self.world.medals(),
+            &self.world.weapon().owned,
+            self.world.weapon().current,
+            self.world.bg_scroll_y(),
             &mut self.shop_scroll_state,
         ) {
             UiAction::Back => self.state = self.previous_state,
-            UiAction::BuyWeapon(weapon_type) => self.buy_weapon(weapon_type),
-            UiAction::SwitchWeapon(weapon_type) => self.world.weapon.switch_to(weapon_type),
-            UiAction::BuyConsumable(consumable_type) => self.buy_consumable(consumable_type),
+            UiAction::BuyWeapon(weapon_type) => {
+                self.world.try_buy_weapon(weapon_type);
+            }
+            UiAction::SwitchWeapon(weapon_type) => self.world.switch_weapon(weapon_type),
+            UiAction::BuyConsumable(consumable_type) => {
+                self.world.try_buy_consumable(consumable_type);
+            }
             _ => {}
         }
     }
 
     fn handle_settings(&mut self, ui: Ui<'_>, assets: &Assets) {
-        let (action, changed) = ui.draw_settings(&mut self.settings, self.world.bg_scroll_y);
-        if changed {
-            set_sound_volume(&assets.bgm, self.settings.actual_bgm_volume());
-        }
+        let action = ui.draw_settings(&mut self.settings, self.world.bg_scroll_y());
+        // 设置面板每次绘制后都把最新音量同步给 BGM，这样拖动滑块时即时生效，
+        // 无需再让 draw_settings 额外返回“是否变化”。
+        set_sound_volume(&assets.bgm, self.settings.actual_bgm_volume());
         if let UiAction::Back = action {
             self.state = self.previous_state;
         }
     }
 
     fn handle_game_over(&mut self, ui: Ui<'_>, layout: &LayoutContext) {
-        match ui.draw_game_over(self.world.score, self.world.bg_scroll_y) {
+        match ui.draw_game_over(self.world.score(), self.world.bg_scroll_y()) {
             UiAction::StartGame => {
                 self.world.reset(layout);
                 self.state = GameState::Playing;
             }
             UiAction::ToMainMenu => self.state = GameState::MainMenu,
             _ => {}
-        }
-    }
-
-    fn buy_weapon(&mut self, weapon_type: WeaponType) {
-        let price = weapon_type.price();
-        if self.world.medals >= price && !self.world.weapon.owns(weapon_type) {
-            self.world.medals -= price;
-            self.world.weapon.buy(weapon_type);
-            self.world.weapon.switch_to(weapon_type);
-        }
-    }
-
-    fn buy_consumable(&mut self, consumable_type: ConsumableType) {
-        let price = consumable_type.price();
-        if self.world.medals < price {
-            return;
-        }
-
-        self.world.medals -= price;
-        match consumable_type {
-            ConsumableType::RepairKit => self.world.player.hp += 1,
         }
     }
 }

@@ -21,27 +21,37 @@ impl Assets {
     ) -> Self {
         present_progress();
         next_frame().await;
-        let bg_tex = load_texture("background_2.webp").await.unwrap();
+        let bg_tex = load_texture("background_2.webp")
+            .await
+            .expect("failed to load background_2.webp");
 
         present_progress();
         next_frame().await;
-        let player_tex = load_texture("player.webp").await.unwrap();
+        let player_tex = load_texture("player.webp")
+            .await
+            .expect("failed to load player.webp");
 
         present_progress();
         next_frame().await;
-        let bullet_tex = load_texture("player_bullet.webp").await.unwrap();
+        let bullet_tex = load_texture("player_bullet.webp")
+            .await
+            .expect("failed to load player_bullet.webp");
 
         present_progress();
         next_frame().await;
-        let minion_tex = load_texture("enemy_1.webp").await.unwrap();
+        let minion_tex = load_texture("enemy_1.webp")
+            .await
+            .expect("failed to load enemy_1.webp");
 
         present_progress();
         next_frame().await;
-        let elite_tex = load_texture("enemy_1.webp").await.unwrap();
+        let elite_tex = load_texture("enemy_1.webp")
+            .await
+            .expect("failed to load enemy_1.webp (elite)");
 
         present_progress();
         next_frame().await;
-        let bgm = load_sound("bgm.ogg").await.unwrap();
+        let bgm = load_sound("bgm.ogg").await.expect("failed to load bgm.ogg");
 
         let mut enemy_textures = HashMap::new();
         enemy_textures.insert(EnemyType::Minion, minion_tex);

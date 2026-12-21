@@ -37,6 +37,8 @@ impl LayoutContext {
     }
 
     pub fn font_size(&self, design_size: f32) -> u16 {
-        (design_size * self.ui_factor) as u16
+        // 钳制到合法范围：至少为 1，避免 0 尺寸导致除零/绘制异常。
+        let px = design_size * self.ui_factor;
+        px.clamp(1.0, u16::MAX as f32) as u16
     }
 }

@@ -1,10 +1,11 @@
 use macroquad::prelude::*;
 
 use crate::constants::*;
-use crate::game::WeaponType;
+use crate::game::{ConsumableType, WeaponType};
 use crate::runtime::{FrameInput, LayoutContext};
 use crate::utils::{check_collision, is_point_in_rect};
 
+/// 武器库存：当前装备的武器 + 已拥有的武器列表。
 pub struct WeaponInventory {
     pub current: WeaponType,
     pub owned: Vec<WeaponType>,
@@ -35,8 +36,59 @@ impl WeaponInventory {
     }
 }
 
+/// 玩家飞机。位置/尺寸随布局缩放，统一由 `new` / `reset` 初始化，避免重复计算。
+pub struct Player {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub hp: i32,
+    pub invincible_timer: f32,
+    pub fire_cooldown: f32,
+    pub is_dragging: bool,
+    pub drag_offset_x: f32,
+    pub drag_offset_y: f32,
+}
+
+impl Player {
+    /// 根据布局创建一名处于初始状态的玩家。
+    pub fn new(layout: &LayoutContext) -> Self {
+        let w = layout.world(PLAYER_W);
+        let h = layout.world(PLAYER_H);
+        Self {
+            x: screen_width() / 2.0 - w / 2.0,
+            y: screen_height() - h - layout.world(20.0),
+            w,
+            h,
+            hp: 3,
+            invincible_timer: 0.0,
+            fire_cooldown: 0.0,
+            is_dragging: false,
+            drag_offset_x: 0.0,
+            drag_offset_y: 0.0,
+        }
+    }
+
+    /// 重置玩家到初始状态（位置、尺寸、生命、计时器），保留已拥有的武器。
+    pub fn reset(&mut self, layout: &LayoutContext) {
+        let w = layout.world(PLAYER_W);
+        let h = layout.world(PLAYER_H);
+        self.w = w;
+        self.h = h;
+        self.x = screen_width() / 2.0 - w / 2.0;
+        self.y = screen_height() - h - layout.world(20.0);
+        self.hp = 3;
+        self.invincible_timer = 0.0;
+        self.fire_cooldown = 0.0;
+        self.is_dragging = false;
+        self.drag_offset_x = 0.0;
+        self.drag_offset_y = 0.0;
+    }
+}
+
+/// 单颗子弹，对象池中的一个元素，`active` 标记是否正在使用。
 #[derive(Copy, Clone)]
-pub struct Entity {
+pub struct Bullet {
     pub active: bool,
     pub x: f32,
     pub y: f32,
@@ -46,7 +98,7 @@ pub struct Entity {
     pub vy: f32,
 }
 
-impl Entity {
+impl Bullet {
     pub const fn new() -> Self {
         Self {
             active: false,
@@ -60,36 +112,24 @@ impl Entity {
     }
 }
 
+/// 游戏世界：持有玩家、子弹池、敌人池、分数与商店状态。
+/// 字段对外私有，UI 通过只读访问器读取，购买逻辑通过 `try_*` 方法修改。
 pub struct GameWorld {
-    pub player: Player,
-    pub bullets: [Entity; MAX_BULLETS],
-    pub enemies: [Enemy; MAX_ENEMIES],
-    pub score: i32,
-    pub medals: i32,
-    pub bg_scroll_y: f32,
+    player: Player,
+    bullets: [Bullet; MAX_BULLETS],
+    enemies: [Enemy; MAX_ENEMIES],
+    score: i32,
+    medals: i32,
+    bg_scroll_y: f32,
     enemy_spawn_timer: f32,
-    pub weapon: WeaponInventory,
+    weapon: WeaponInventory,
 }
 
 impl GameWorld {
     pub fn new(layout: &LayoutContext) -> Self {
-        let player_w = layout.world(PLAYER_W);
-        let player_h = layout.world(PLAYER_H);
-
         Self {
-            player: Player {
-                x: screen_width() / 2.0 - player_w / 2.0,
-                y: screen_height() - player_h - layout.world(20.0),
-                w: player_w,
-                h: player_h,
-                hp: 3,
-                invincible_timer: 0.0,
-                fire_cooldown: 0.0,
-                is_dragging: false,
-                drag_offset_x: 0.0,
-                drag_offset_y: 0.0,
-            },
-            bullets: [Entity::new(); MAX_BULLETS],
+            player: Player::new(layout),
+            bullets: [Bullet::new(); MAX_BULLETS],
             enemies: core::array::from_fn(|_| Enemy::new()),
             score: 0,
             medals: 0,
@@ -99,29 +139,76 @@ impl GameWorld {
         }
     }
 
+    /// 开始新一局：重置玩家、清空敌人/子弹与分数。
+    /// 勋章与已购武器跨局保留（商店购买长期生效）。
     pub fn reset(&mut self, layout: &LayoutContext) {
-        self.player.hp = 3;
-        self.score = 0;
-        self.player.w = layout.world(PLAYER_W);
-        self.player.h = layout.world(PLAYER_H);
-        self.player.x = screen_width() / 2.0 - self.player.w / 2.0;
-        self.player.y = screen_height() - self.player.h - layout.world(20.0);
-        self.player.invincible_timer = 0.0;
-        self.player.fire_cooldown = 0.0;
-        self.player.is_dragging = false;
-
+        self.player.reset(layout);
         for enemy in self.enemies.iter_mut() {
             enemy.active = false;
         }
         for bullet in self.bullets.iter_mut() {
             bullet.active = false;
         }
+        self.score = 0;
+    }
+
+    // ---- 只读访问器（供 UI 与状态机读取，不直接暴露内部可变状态）----
+    pub fn player(&self) -> &Player {
+        &self.player
+    }
+    pub fn bullets(&self) -> &[Bullet] {
+        &self.bullets
+    }
+    pub fn enemies(&self) -> &[Enemy] {
+        &self.enemies
+    }
+    pub fn score(&self) -> i32 {
+        self.score
+    }
+    pub fn medals(&self) -> i32 {
+        self.medals
+    }
+    pub fn bg_scroll_y(&self) -> f32 {
+        self.bg_scroll_y
+    }
+    pub fn weapon(&self) -> &WeaponInventory {
+        &self.weapon
+    }
+
+    // ---- 购买 / 装备（集中校验，避免散落在状态机各处）----
+    pub fn try_buy_weapon(&mut self, weapon_type: WeaponType) -> bool {
+        let price = weapon_type.price();
+        if self.medals >= price && !self.weapon.owns(weapon_type) {
+            self.medals -= price;
+            self.weapon.buy(weapon_type);
+            self.weapon.switch_to(weapon_type);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn try_buy_consumable(&mut self, consumable_type: ConsumableType) -> bool {
+        let price = consumable_type.price();
+        if self.medals < price {
+            return false;
+        }
+        self.medals -= price;
+        match consumable_type {
+            ConsumableType::RepairKit => self.player.hp += 1,
+        }
+        true
+    }
+
+    pub fn switch_weapon(&mut self, weapon_type: WeaponType) {
+        self.weapon.switch_to(weapon_type);
     }
 
     pub fn update_background(&mut self, dt: f32, layout: &LayoutContext) {
         self.bg_scroll_y += layout.world_factor() * BG_SCROLL_SPEED * dt;
     }
 
+    /// 推进一帧游戏逻辑。返回 `true` 表示玩家阵亡、游戏结束。
     pub fn update_playing(&mut self, dt: f32, layout: &LayoutContext, input: &FrameInput) -> bool {
         self.update_player_movement(dt, layout, input);
         self.update_player_timers(dt);
@@ -244,13 +331,10 @@ impl GameWorld {
                 } else {
                     EnemyType::Minion
                 };
+                // 配置只计算一次，并直接交给 spawn，避免重复解析。
                 let config = enemy_type.get_config(layout);
-                enemy.spawn(
-                    rand::gen_range(0.0, screen_width() - config.w),
-                    -config.h,
-                    enemy_type,
-                    layout,
-                );
+                let x = rand::gen_range(0.0, screen_width() - config.w);
+                enemy.spawn(x, -config.h, enemy_type, &config);
             }
             self.enemy_spawn_timer = rand::gen_range(0.5, 1.5);
         }
@@ -275,8 +359,7 @@ impl GameWorld {
                     enemy.hp -= BULLET_DAMAGE;
                     if enemy.hp <= 0 {
                         enemy.active = false;
-                        self.score += enemy.score_value;
-                        self.medals += enemy.calculate_medal_drop();
+                        enemy.award_kill(&mut self.score, &mut self.medals);
                     }
                     break;
                 }
@@ -299,9 +382,9 @@ impl GameWorld {
                     enemy.h,
                 )
             {
+                // 撞死敌人也算击杀奖励（与子弹击杀一致）。
                 enemy.active = false;
-                self.score += enemy.score_value;
-                self.medals += enemy.calculate_medal_drop();
+                enemy.award_kill(&mut self.score, &mut self.medals);
                 self.player.hp -= 1;
                 self.player.invincible_timer = INVINCIBLE_TIME;
                 if self.player.hp <= 0 {
@@ -313,12 +396,14 @@ impl GameWorld {
     }
 }
 
+/// 敌人配置：尺寸、血量、速度、分值与勋章掉落概率。集中在一处便于调整。
 pub struct EnemyConfig {
     pub w: f32,
     pub h: f32,
     pub hp: i32,
     pub speed: f32,
     pub score_value: i32,
+    pub drop_chance: f32,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
@@ -336,6 +421,7 @@ impl EnemyType {
                 hp: 2,
                 speed: layout.world_factor() * 250.0,
                 score_value: 10,
+                drop_chance: 0.05,
             },
             EnemyType::Elite => EnemyConfig {
                 w: layout.world(150.0),
@@ -343,6 +429,7 @@ impl EnemyType {
                 hp: 5,
                 speed: layout.world_factor() * 150.0,
                 score_value: 50,
+                drop_chance: 0.5,
             },
         }
     }
@@ -360,6 +447,7 @@ pub struct Enemy {
     pub speed: f32,
     pub score_value: i32,
     pub enemy_type: EnemyType,
+    pub drop_chance: f32,
 }
 
 impl Enemy {
@@ -375,11 +463,11 @@ impl Enemy {
             speed: 0.0,
             score_value: 0,
             enemy_type: EnemyType::Minion,
+            drop_chance: 0.0,
         }
     }
 
-    pub fn spawn(&mut self, x: f32, y: f32, enemy_type: EnemyType, layout: &LayoutContext) {
-        let config = enemy_type.get_config(layout);
+    pub fn spawn(&mut self, x: f32, y: f32, enemy_type: EnemyType, config: &EnemyConfig) {
         self.active = true;
         self.x = x;
         self.y = y;
@@ -390,39 +478,23 @@ impl Enemy {
         self.speed = config.speed;
         self.score_value = config.score_value;
         self.enemy_type = enemy_type;
+        self.drop_chance = config.drop_chance;
     }
 
+    /// 击杀奖励：累加分值与勋章掉落（子弹击杀与撞死敌人共用）。
+    pub fn award_kill(&self, score: &mut i32, medals: &mut i32) {
+        *score += self.score_value;
+        *medals += self.calculate_medal_drop();
+    }
+
+    /// 按配置的掉落概率掷骰，命中返回 1 枚勋章，否则 0。
     pub fn calculate_medal_drop(&self) -> i32 {
-        match self.enemy_type {
-            EnemyType::Elite => {
-                if rand::gen_range(0, 2) == 0 {
-                    1
-                } else {
-                    0
-                }
-            }
-            EnemyType::Minion => {
-                if rand::gen_range(0, 100) < 5 {
-                    1
-                } else {
-                    0
-                }
-            }
+        if rand::gen_range(0.0, 1.0) < self.drop_chance {
+            1
+        } else {
+            0
         }
     }
-}
-
-pub struct Player {
-    pub x: f32,
-    pub y: f32,
-    pub w: f32,
-    pub h: f32,
-    pub hp: i32,
-    pub invincible_timer: f32,
-    pub fire_cooldown: f32,
-    pub is_dragging: bool,
-    pub drag_offset_x: f32,
-    pub drag_offset_y: f32,
 }
 
 #[cfg(test)]

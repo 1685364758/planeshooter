@@ -28,13 +28,6 @@ pub struct UiFont {
     glyphs: Arc<HashMap<char, GlyphInfo>>,
 }
 
-#[derive(Debug, Default, Clone, Copy)]
-pub struct TextDimensions {
-    pub width: f32,
-    pub height: f32,
-    pub offset_y: f32,
-}
-
 pub struct TextParams<'a> {
     pub font: &'a UiFont,
     pub font_size: u16,
@@ -110,15 +103,10 @@ impl UiFont {
         }
     }
 
-    pub fn measure_text(&self, text: &str, font_size: u16) -> TextDimensions {
+    /// 测量文本渲染宽度（像素）。所有调用点只关心宽度，故只返回宽度。
+    pub fn measure_text(&self, text: &str, font_size: u16) -> f32 {
         let scale = font_size as f32 / BASE_HEIGHT;
-        let width: f32 = text.chars().map(|ch| self.glyph_advance(ch) * scale).sum();
-        let height = font_size as f32;
-        TextDimensions {
-            width,
-            height,
-            offset_y: height,
-        }
+        text.chars().map(|ch| self.glyph_advance(ch) * scale).sum()
     }
 
     fn glyph_advance(&self, ch: char) -> f32 {
@@ -128,7 +116,7 @@ impl UiFont {
             .unwrap_or(if ch.is_ascii() { 8.0 } else { 16.0 })
     }
 
-    fn draw_text_ex(&self, text: &str, x: f32, y: f32, params: &TextParams) -> TextDimensions {
+    fn draw_text_ex(&self, text: &str, x: f32, y: f32, params: &TextParams) {
         let font_size = params.font_size;
         let scale = font_size as f32 / BASE_HEIGHT;
         let mut cursor_x = x;
@@ -157,20 +145,14 @@ impl UiFont {
             }
         }
 
-        self.measure_text(text, font_size)
     }
 }
 
-pub fn measure_text(text: &str, font: &UiFont, font_size: u16, font_scale: f32) -> TextDimensions {
-    let dims = font.measure_text(text, font_size);
-    TextDimensions {
-        width: dims.width * font_scale,
-        height: dims.height * font_scale,
-        offset_y: dims.offset_y * font_scale,
-    }
+pub fn measure_text(text: &str, font: &UiFont, font_size: u16) -> f32 {
+    font.measure_text(text, font_size)
 }
 
-pub fn draw_text_ex(text: &str, x: f32, y: f32, params: TextParams) -> TextDimensions {
+pub fn draw_text_ex(text: &str, x: f32, y: f32, params: TextParams) {
     let font = params.font;
     font.draw_text_ex(text, x, y, &params)
 }
