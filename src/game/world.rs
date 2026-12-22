@@ -5,31 +5,12 @@ use macroquad::prelude::*;
 use crate::constants::*;
 use crate::game::bullet::{fan_angles, Bullet, BulletPool};
 use crate::game::difficulty::Difficulty;
-use crate::game::enemy::{Enemy, EnemyType};
+use crate::game::enemy::Enemy;
 use crate::game::inventory::WeaponInventory;
 use crate::game::player::Player;
+use crate::game::reward::{Combo, RewardPopup, Tally};
 use crate::game::{ConsumableType, WeaponType};
 use crate::runtime::{FrameInput, LayoutContext};
-
-/// 分数、击杀数与勋章。
-#[derive(Default)]
-struct Tally {
-    score: i32,
-    kills: u32,
-    medals: i32,
-}
-
-impl Tally {
-    /// 结算一次击杀（子弹击杀与撞死敌人共用）。
-    fn record_kill(&mut self, enemy_type: EnemyType) {
-        let stats = enemy_type.stats();
-        self.kills += 1;
-        self.score += stats.score;
-        if rand::gen_range(0.0, 1.0) < stats.drop_chance {
-            self.medals += 1;
-        }
-    }
-}
 
 /// 游戏世界：持有所有实体与本局数据，负责推进规则。
 /// 字段对外私有，UI 通过只读访问器读取，购买逻辑通过 `try_*` 方法修改。
@@ -66,10 +47,7 @@ impl GameWorld {
         self.enemies.clear();
         self.enemy_bullets.clear();
         self.enemy_spawn_timer = 0.0;
-        self.tally = Tally {
-            medals: self.tally.medals,
-            ..Tally::default()
-        };
+        self.tally = self.tally.next_run();
     }
 
     // ---- 只读访问器（供 UI 与状态机读取，不直接暴露内部可变状态）----
@@ -93,6 +71,12 @@ impl GameWorld {
     }
     pub fn medals(&self) -> i32 {
         self.tally.medals
+    }
+    pub fn combo(&self) -> &Combo {
+        &self.tally.combo
+    }
+    pub fn reward_popups(&self) -> &[RewardPopup] {
+        self.tally.popups()
     }
     pub fn bg_scroll_y(&self) -> f32 {
         self.bg_scroll_y
@@ -136,6 +120,8 @@ impl GameWorld {
     /// 推进一帧游戏逻辑。返回 `true` 表示玩家阵亡、游戏结束。
     pub fn update_playing(&mut self, dt: f32, layout: &LayoutContext, input: &FrameInput) -> bool {
         let difficulty = Difficulty::new(self.tally.kills);
+
+        self.tally.update(dt);
 
         // 移动与生成
         self.player.update(dt, layout, input);
@@ -205,29 +191,34 @@ impl GameWorld {
             }
             let alive = enemy.hp > 0;
             if !alive {
-                self.tally.record_kill(enemy.enemy_type);
+                self.tally
+                    .record_kill(enemy.enemy_type, enemy.rect.center());
             }
             alive
         });
     }
 
-    /// 撞机：玩家扣血，敌人直接被撞死并计入击杀。无敌期间互相穿过。
+    /// 撞机：玩家扣血并中断连杀，敌人直接被撞死并计入击杀。无敌期间互相穿过。
     fn resolve_ramming(&mut self) {
         self.enemies.retain(|enemy| {
             let rammed =
                 enemy.rect.overlaps(&self.player.rect) && self.player.take_damage(RAM_DAMAGE);
             if rammed {
-                self.tally.record_kill(enemy.enemy_type);
+                self.tally.combo.reset();
+                self.tally
+                    .record_kill(enemy.enemy_type, enemy.rect.center());
             }
             !rammed
         });
     }
 
-    /// 敌弹命中后消失；无敌期间子弹同样会被挡掉，但不扣血。
+    /// 敌弹命中后消失，玩家扣血并中断连杀；无敌期间子弹同样会被挡掉，但没有影响。
     fn resolve_enemy_bullet_hits(&mut self) {
         let hitbox = self.player.hitbox();
         while self.enemy_bullets.take_hit(&hitbox) {
-            self.player.take_damage(ENEMY_BULLET_DAMAGE);
+            if self.player.take_damage(ENEMY_BULLET_DAMAGE) {
+                self.tally.combo.reset();
+            }
         }
     }
 }
@@ -235,6 +226,7 @@ impl GameWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::EnemyType;
 
     const DT: f32 = 1.0 / 60.0;
 
@@ -323,16 +315,46 @@ mod tests {
     }
 
     #[test]
+    fn taking_damage_breaks_combo() {
+        // 中弹
+        let mut world = quiet_world();
+        for _ in 0..5 {
+            world.tally.record_kill(EnemyType::Raider, Vec2::ZERO);
+        }
+        let at = world.player.hitbox();
+        world.enemy_bullets.fire(at, 0.0, fan_angles(0.0, 1, 0.0));
+        step(&mut world);
+        assert_eq!(world.combo().count(), 0);
+
+        // 无敌期间挡下子弹不影响连杀
+        world.tally.record_kill(EnemyType::Raider, Vec2::ZERO);
+        world.enemy_bullets.fire(at, 0.0, fan_angles(0.0, 1, 0.0));
+        step(&mut world);
+        assert_eq!(world.combo().count(), 1);
+
+        // 撞机：连杀中断后，被撞死的敌人从 1 重新计数
+        for _ in 0..5 {
+            world.tally.record_kill(EnemyType::Raider, Vec2::ZERO);
+        }
+        world.player.invincible_timer = 0.0;
+        let at = world.player.rect;
+        world.enemies.push(enemy_at(EnemyType::Raider, at.x, at.y));
+        step(&mut world);
+        assert_eq!(world.combo().count(), 1);
+    }
+
+    #[test]
     fn reset_restarts_difficulty_but_keeps_medals() {
         let mut world = quiet_world();
-        world.tally = Tally {
-            score: 999,
-            kills: 200,
-            medals: 7,
-        };
+        for _ in 0..200 {
+            world.tally.record_kill(EnemyType::Raider, Vec2::ZERO);
+        }
+        world.tally.medals = 7;
         world.enemies.push(enemy_at(EnemyType::Gunner, 0.0, 0.0));
         world.reset(&layout());
         assert_eq!((world.score(), world.kills(), world.medals()), (0, 0, 7));
         assert!(world.enemies().is_empty());
+        assert_eq!(world.combo().count(), 0);
+        assert!(world.reward_popups().is_empty());
     }
 }

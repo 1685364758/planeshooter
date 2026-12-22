@@ -27,6 +27,22 @@ pub const RAM_DAMAGE: i32 = 1;
 /// 敌人开火线（屏幕高度比例），越过此线后不再射击
 pub const ENEMY_FIRE_ZONE: f32 = 0.6;
 
+// ================== 击杀奖励常量 ==================
+/// 首杀后的连杀时限（秒），超过该时间没有击杀则中断
+pub const COMBO_WINDOW_START: f32 = 2.5;
+/// 连杀时限的下限（秒），连杀越高越接近
+pub const COMBO_WINDOW_MIN: f32 = 1.2;
+/// 时限收紧到一半所需的连杀数，越小收紧越快
+pub const COMBO_WINDOW_HALFWAY: f32 = 20.0;
+/// 每多一连杀增加的分数加成（百分比，无上限）
+pub const COMBO_BONUS_PERCENT: i32 = 10;
+/// 每满多少连杀额外奖励 1 枚勋章
+pub const COMBO_MEDAL_STEP: u32 = 10;
+/// 奖励飘字持续时间（秒）
+pub const REWARD_POPUP_TIME: f32 = 1.0;
+/// 奖励飘字上浮距离
+pub const REWARD_POPUP_RISE: f32 = 60.0;
+
 // ================== 武器系统常量 ==================
 /// 基础武器射击频率
 pub const WEAPON_BASIC_FIRE_RATE: f32 = 0.25;
