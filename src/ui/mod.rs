@@ -105,7 +105,7 @@ impl<'a> Ui<'a> {
         draw_text_ex(
             text,
             x + (w - text_w) / 2.0,
-            y + (h - font_size as f32) / 2.0 + font_size as f32 * 0.7,
+            y + (h - font_size as f32) / 2.0 + font_size as f32,
             TextParams {
                 font: &self.assets.font,
                 font_size,

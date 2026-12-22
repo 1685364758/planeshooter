@@ -45,9 +45,10 @@ impl Assets {
 
         present_progress();
         next_frame().await;
-        let elite_tex = load_texture("enemy_1.webp")
-            .await
-            .expect("failed to load enemy_1.webp (elite)");
+        let elite_tex = minion_tex.clone();
+        // let elite_tex = load_texture("enemy_2.webp") // 暂时不需要特异贴图，以后再说
+            // .await
+            // .expect("failed to load enemy_2.webp (elite)");
 
         present_progress();
         next_frame().await;
