@@ -70,7 +70,7 @@ impl EnemyType {
     pub fn stats(self) -> EnemyStats {
         match self {
             EnemyType::Raider   => EnemyStats { size: 100.0, hp: 2, speed: 250.0, score: 10, drop_chance: 0.05 },
-            EnemyType::Bruiser    => EnemyStats { size: 150.0, hp: 5, speed: 150.0, score: 50, drop_chance: 0.5 },
+            EnemyType::Bruiser  => EnemyStats { size: 150.0, hp: 5, speed: 150.0, score: 50, drop_chance: 0.5 },
             EnemyType::Gunner   => EnemyStats { size: 100.0, hp: 3, speed: 180.0, score: 25, drop_chance: 0.15 },
             EnemyType::Sniper   => EnemyStats { size: 80.0,  hp: 2, speed: 130.0, score: 35, drop_chance: 0.2 },
             EnemyType::Spreader => EnemyStats { size: 130.0, hp: 6, speed: 110.0, score: 70, drop_chance: 0.5 },
