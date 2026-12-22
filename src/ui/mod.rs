@@ -1,7 +1,8 @@
-//! UI 渲染模块：组合控件（`widgets`）绘制各个菜单（`menus`）与游戏画面（`scene`）。
+//! UI 渲染模块：组合控件（`widgets`）绘制各个菜单（`menus`）、游戏画面（`scene`）与机器人观战（`spectate`）。
 
 mod menus;
 mod scene;
+mod spectate;
 mod widgets;
 
 pub use widgets::{ButtonStyle, ScrollView, ScrollViewState, UiAction, VBox};

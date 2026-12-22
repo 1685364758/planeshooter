@@ -6,7 +6,7 @@ use macroquad::prelude::*;
 use crate::constants::*;
 use crate::game::{GameSettings, ShopItemType, WeaponType, SHOP_ITEMS};
 use crate::runtime::{draw_text_ex, measure_text, TextParams};
-use crate::ui::{ScrollView, ScrollViewState, UiAction, VBox};
+use crate::ui::{ButtonStyle, ScrollView, ScrollViewState, UiAction, VBox};
 
 impl<'a> Ui<'a> {
     /// 绘制主菜单界面并返回用户的操作结果。
@@ -35,6 +35,20 @@ impl<'a> Ui<'a> {
             "开始游戏",
         ) {
             return UiAction::StartGame;
+        }
+        // 文字较长，缩小字号以免超出按钮
+        if self.button_with_style(
+            vbox.next_x(menu_width),
+            vbox.next_y(self.layout.ui(btn_h)),
+            btn_w,
+            btn_h,
+            "Bot vs. 刘子铜",
+            ButtonStyle {
+                text_size: 26.0,
+                ..ButtonStyle::default()
+            },
+        ) {
+            return UiAction::StartSpectate;
         }
         if self.button(
             vbox.next_x(menu_width),

@@ -1,7 +1,7 @@
 use macroquad::audio::{play_sound, set_sound_volume, PlaySoundParams};
 use macroquad::prelude::*;
 
-use crate::game::{GameSettings, GameWorld};
+use crate::game::{BotMatch, BotPersonality, GameSettings, GameWorld};
 use crate::runtime::{Assets, FrameInput, LayoutContext};
 use crate::ui::{ScrollViewState, Ui, UiAction};
 
@@ -13,6 +13,7 @@ pub enum GameState {
     GameOver,
     Settings,
     Shop,
+    Spectating,
 }
 
 pub struct App {
@@ -21,6 +22,8 @@ pub struct App {
     state: GameState,
     previous_state: GameState,
     shop_scroll_state: ScrollViewState,
+    /// 正在观看的机器人对局，仅在 `Spectating` 状态下存在。
+    bot_match: Option<BotMatch>,
 }
 
 impl App {
@@ -31,6 +34,7 @@ impl App {
             state: GameState::MainMenu,
             previous_state: GameState::MainMenu,
             shop_scroll_state: ScrollViewState::new(),
+            bot_match: None,
         }
     }
 
@@ -46,6 +50,10 @@ impl App {
 
     pub fn update(&mut self, dt: f32, layout: &LayoutContext, input: &FrameInput) {
         self.handle_global_input(input);
+        if let Some(bot_match) = &mut self.bot_match {
+            bot_match.update(dt, layout);
+            return;
+        }
         self.world.update_background(dt, layout);
 
         if self.state == GameState::Playing && self.world.update_playing(dt, layout, input) {
@@ -63,6 +71,7 @@ impl App {
             GameState::Shop => self.handle_shop(ui),
             GameState::Settings => self.handle_settings(ui, assets),
             GameState::GameOver => self.handle_game_over(ui, layout),
+            GameState::Spectating => self.handle_spectate(ui),
         }
     }
 
@@ -75,6 +84,7 @@ impl App {
             GameState::Playing => self.state = GameState::Paused,
             GameState::Paused => self.state = GameState::Playing,
             GameState::Settings | GameState::Shop => self.state = self.previous_state,
+            GameState::Spectating => self.stop_spectate(),
             _ => {}
         }
     }
@@ -85,11 +95,34 @@ impl App {
                 self.world.reset(layout);
                 self.state = GameState::Playing;
             }
+            UiAction::StartSpectate => self.start_spectate(layout),
             UiAction::OpenSettings => {
                 self.previous_state = GameState::MainMenu;
                 self.state = GameState::Settings;
             }
             UiAction::Quit => std::process::exit(0),
+            _ => {}
+        }
+    }
+
+    fn start_spectate(&mut self, layout: &LayoutContext) {
+        self.bot_match = Some(BotMatch::new(layout, BotPersonality::random()));
+        self.state = GameState::Spectating;
+    }
+
+    /// 退出观战并丢弃机器人对局的全部数据。
+    fn stop_spectate(&mut self) {
+        self.bot_match = None;
+        self.state = GameState::MainMenu;
+    }
+
+    fn handle_spectate(&mut self, ui: Ui<'_>) {
+        let Some(bot_match) = &mut self.bot_match else {
+            return;
+        };
+        match ui.draw_spectate(bot_match) {
+            UiAction::CycleSpeed => bot_match.cycle_speed(),
+            UiAction::ToMainMenu => self.stop_spectate(),
             _ => {}
         }
     }
@@ -157,5 +190,33 @@ impl App {
             UiAction::ToMainMenu => self.state = GameState::MainMenu,
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spectating_never_touches_player_data() {
+        let layout = LayoutContext::for_screen(600.0, 900.0, 1.0);
+        let mut app = App::new(&layout, 1.0);
+        app.start_spectate(&layout);
+
+        let input = FrameInput::default();
+        while app.bot_match.as_ref().unwrap().world().kills() < 5 {
+            app.update(1.0 / 60.0, &layout, &input);
+        }
+        let escape = FrameInput {
+            escape_pressed: true,
+            ..FrameInput::default()
+        };
+        app.update(1.0 / 60.0, &layout, &escape);
+
+        assert!(app.state == GameState::MainMenu);
+        assert!(app.bot_match.is_none());
+        let world = &app.world;
+        assert_eq!((world.score(), world.kills(), world.medals()), (0, 0, 0));
+        assert_eq!(world.weapon().owned.len(), 1);
     }
 }

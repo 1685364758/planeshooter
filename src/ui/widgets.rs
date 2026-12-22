@@ -220,6 +220,8 @@ impl Default for ButtonStyle {
 pub enum UiAction {
     None,
     StartGame,
+    StartSpectate,
+    CycleSpeed,
     OpenSettings,
     OpenShop,
     Quit,

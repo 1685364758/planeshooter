@@ -147,8 +147,12 @@ impl Enemy {
         self.hp as f32 / self.max_hp as f32
     }
 
+    pub fn velocity(&self) -> Vec2 {
+        vec2(0.0, self.speed)
+    }
+
     pub fn update_position(&mut self, dt: f32) {
-        self.rect.y += self.speed * dt;
+        self.rect = self.rect.offset(self.velocity() * dt);
     }
 
     /// 推进射击冷却，就绪时向 `bullets` 发射。

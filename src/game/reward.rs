@@ -99,6 +99,8 @@ pub struct Tally {
     pub kills: u32,
     pub medals: i32,
     pub combo: Combo,
+    /// 本局达到过的最高连杀。
+    pub max_combo: u32,
     popups: Vec<RewardPopup>,
 }
 
@@ -117,7 +119,9 @@ impl Tally {
 
     /// 结算一次击杀（子弹击杀与撞死敌人共用），并在 `position` 显示奖励。
     pub fn record_kill(&mut self, enemy_type: EnemyType, position: Vec2) {
-        let reward = Reward::roll(enemy_type, self.combo.hit());
+        let combo = self.combo.hit();
+        let reward = Reward::roll(enemy_type, combo);
+        self.max_combo = self.max_combo.max(combo);
         self.kills += 1;
         self.score += reward.score;
         self.medals += reward.medals;
@@ -172,6 +176,7 @@ mod tests {
         }
         tally.update(combo_window(3) * 0.2);
         assert_eq!(tally.combo.count(), 0);
+        assert_eq!(tally.max_combo, 3);
     }
 
     #[test]

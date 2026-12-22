@@ -75,6 +75,9 @@ impl GameWorld {
     pub fn combo(&self) -> &Combo {
         &self.tally.combo
     }
+    pub fn max_combo(&self) -> u32 {
+        self.tally.max_combo
+    }
     pub fn reward_popups(&self) -> &[RewardPopup] {
         self.tally.popups()
     }

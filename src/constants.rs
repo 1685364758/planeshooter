@@ -106,6 +106,11 @@ pub const PAUSE_BTN_SIZE: f32 = 50.0;
 /// 暂停按钮距右边距
 pub const PAUSE_BTN_MARGIN: f32 = 15.0;
 
+/// 观战界面右上角按钮宽度
+pub const SPECTATE_BTN_WIDTH: f32 = 70.0;
+/// 机器人阵亡后到下一局开始的时间（秒）
+pub const BOT_MATCH_RESTART_DELAY: f32 = 3.0;
+
 /// 滚动条宽度
 pub const SCROLLBAR_WIDTH: f32 = 15.0;
 /// 滚动条滑块最小高度
