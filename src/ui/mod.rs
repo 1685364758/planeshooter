@@ -1,6 +1,7 @@
-//! UI 渲染模块：组合控件（`widgets`）绘制游戏各个界面与 HUD（`menus`）。
+//! UI 渲染模块：组合控件（`widgets`）绘制各个菜单（`menus`）与游戏画面（`scene`）。
 
 mod menus;
+mod scene;
 mod widgets;
 
 pub use widgets::{ButtonStyle, ScrollView, ScrollViewState, UiAction, VBox};
@@ -8,7 +9,6 @@ pub use widgets::{ButtonStyle, ScrollView, ScrollViewState, UiAction, VBox};
 use macroquad::prelude::*;
 
 use crate::constants::*;
-use crate::game::GameWorld;
 use crate::runtime::{draw_text_ex, measure_text, Assets, FrameInput, LayoutContext, TextParams};
 use crate::utils::is_point_in_rect;
 
@@ -236,116 +236,6 @@ impl<'a> Ui<'a> {
                 }
             }
         }
-    }
-
-    /// 绘制游戏运行中的实体（敌人、子弹、玩家）与 HUD。
-    pub fn draw_game_scene(&self, game: &GameWorld) {
-        self.draw_background(game.bg_scroll_y(), DEFAULT_BACKGROUND_MODE);
-
-        // 绘制敌人
-        for enemy in game.enemies().iter().filter(|e| e.active) {
-            if let Some(tex) = self.assets.enemy_textures.get(&enemy.enemy_type) {
-                draw_texture_ex(
-                    tex,
-                    enemy.x,
-                    enemy.y,
-                    WHITE,
-                    DrawTextureParams {
-                        dest_size: Some(vec2(enemy.w, enemy.h)),
-                        ..Default::default()
-                    },
-                );
-            }
-            // 血条
-            if enemy.hp < enemy.max_hp {
-                let bar_y = enemy.y - self.layout.world(8.0);
-                draw_rectangle(enemy.x, bar_y, enemy.w, self.layout.world(5.0), RED);
-                draw_rectangle(
-                    enemy.x,
-                    bar_y,
-                    enemy.w * (enemy.hp as f32 / enemy.max_hp as f32),
-                    self.layout.world(5.0),
-                    GREEN,
-                );
-            }
-        }
-
-        // 绘制子弹
-        for bullet in game.bullets().iter().filter(|b| b.active) {
-            draw_texture_ex(
-                &self.assets.bullet_tex,
-                bullet.x,
-                bullet.y,
-                WHITE,
-                DrawTextureParams {
-                    dest_size: Some(vec2(bullet.w, bullet.h)),
-                    ..Default::default()
-                },
-            );
-        }
-
-        // 绘制玩家（无敌闪烁）
-        let player = game.player();
-        let player_color = if player.invincible_timer > 0.0
-            && (player.invincible_timer * 10.0) as i32 % 2 == 0
-        {
-            RED
-        } else {
-            WHITE
-        };
-        draw_texture_ex(
-            &self.assets.player_tex,
-            player.x,
-            player.y,
-            player_color,
-            DrawTextureParams {
-                dest_size: Some(vec2(player.w, player.h)),
-                ..Default::default()
-            },
-        );
-
-        // HUD
-        let font_size = self.layout.font_size(30.0);
-        draw_text_ex(
-            &format!("分数: {}", game.score()),
-            self.layout.ui(10.0),
-            self.layout.ui(30.0),
-            TextParams {
-                font: &self.assets.font,
-                font_size,
-                color: YELLOW,
-            },
-        );
-        draw_text_ex(
-            &format!("生命: {}", player.hp),
-            self.layout.ui(10.0),
-            self.layout.ui(65.0),
-            TextParams {
-                font: &self.assets.font,
-                font_size,
-                color: RED,
-            },
-        );
-        draw_text_ex(
-            &format!("勋章: {}", game.medals()),
-            self.layout.ui(10.0),
-            self.layout.ui(100.0),
-            TextParams {
-                font: &self.assets.font,
-                font_size,
-                color: GOLD,
-            },
-        );
-        draw_text_ex(
-            &format!("武器: {}", game.weapon().current.name()),
-            self.layout.ui(10.0),
-            self.layout.ui(135.0),
-            TextParams {
-                font: &self.assets.font,
-                font_size,
-                color: SKYBLUE,
-            },
-        );
     }
 
     /// 绘制右上角的暂停按钮。

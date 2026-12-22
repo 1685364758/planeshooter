@@ -3,6 +3,7 @@ use macroquad::input::{
     is_mouse_button_released, mouse_position, mouse_wheel, KeyCode, MouseButton,
 };
 
+#[derive(Default)]
 pub struct FrameInput {
     pub move_x: f32,
     pub move_y: f32,

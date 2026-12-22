@@ -58,6 +58,14 @@ impl WeaponType {
         }
     }
 
+    /// 每次射击发出的子弹数量。
+    pub fn bullet_count(&self) -> usize {
+        match self {
+            WeaponType::Basic | WeaponType::Rapid => 1,
+            WeaponType::Spread | WeaponType::RapidSpread => WEAPON_SPREAD_COUNT,
+        }
+    }
+
     pub fn fire_rate(&self) -> f32 {
         match self {
             WeaponType::Basic => WEAPON_BASIC_FIRE_RATE,

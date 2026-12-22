@@ -10,12 +10,22 @@ pub const PLAYER_SPEED: f32 = 400.0;
 pub const BULLET_SPEED: f32 = 700.0;
 /// 被击中后无敌时间（秒）
 pub const INVINCIBLE_TIME: f32 = 3.0;
-/// 子弹最大数量（对象池大小）
-pub const MAX_BULLETS: usize = 100;
-/// 敌人最大数量（对象池大小）
+/// 玩家子弹最大数量
+pub const MAX_PLAYER_BULLETS: usize = 100;
+/// 敌人子弹最大数量
+pub const MAX_ENEMY_BULLETS: usize = 200;
+/// 敌人最大数量
 pub const MAX_ENEMIES: usize = 50;
-/// 子弹伤害值
+/// 玩家初始生命值
+pub const PLAYER_INITIAL_HP: i32 = 3;
+/// 玩家子弹伤害值
 pub const BULLET_DAMAGE: i32 = 1;
+/// 敌人子弹伤害值
+pub const ENEMY_BULLET_DAMAGE: i32 = 1;
+/// 撞机伤害值
+pub const RAM_DAMAGE: i32 = 1;
+/// 敌人开火线（屏幕高度比例），越过此线后不再射击
+pub const ENEMY_FIRE_ZONE: f32 = 0.6;
 
 // ================== 武器系统常量 ==================
 /// 基础武器射击频率

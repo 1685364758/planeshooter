@@ -95,6 +95,9 @@ async fn main() {
     #[cfg(not(any(target_os = "android")))]
     macroquad::file::set_pc_assets_folder("assets");
 
+    // 默认种子固定，不设置的话每次启动的刷怪序列都相同
+    rand::srand(macroquad::miniquad::date::now() as u64);
+
     // --- 启动界面与资源加载 ---
     let font = UiFont::new();
     let start_time = get_time();
