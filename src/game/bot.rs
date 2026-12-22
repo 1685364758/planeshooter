@@ -9,7 +9,7 @@ use macroquad::prelude::*;
 use crate::constants::*;
 use crate::game::catalog::{ConsumableType, ShopItemType, SHOP_ITEMS};
 use crate::game::world::GameWorld;
-use crate::runtime::{FrameInput, LayoutContext};
+use crate::runtime::FrameInput;
 
 /// 预演未来时的采样步数。
 const LOOKAHEAD_STEPS: usize = 12;
@@ -29,7 +29,7 @@ pub enum BotPersonality {
     Timid,
 }
 
-/// 性格对应的参数（距离为设计像素）。
+/// 性格对应的参数（距离为画布单位）。
 struct BotTraits {
     /// 预判多久之后的危险（秒）。
     lookahead: f32,
@@ -72,7 +72,7 @@ impl BotPersonality {
     }
 
     /// 根据当前局势决定这一帧的移动方向。
-    pub fn decide(self, world: &GameWorld, layout: &LayoutContext) -> FrameInput {
+    pub fn decide(self, world: &GameWorld) -> FrameInput {
         let traits = self.traits();
         let mut best = Vec2::ZERO;
         let mut best_cost = f32::MAX;
@@ -80,8 +80,8 @@ impl BotPersonality {
         for x in [0.0, -1.0, 1.0] {
             for y in [0.0, -1.0, 1.0] {
                 let direction = vec2(x, y);
-                let cost = danger_cost(world, layout, &traits, direction)
-                    + position_cost(world, layout, &traits, direction);
+                let cost = danger_cost(world, &traits, direction)
+                    + position_cost(world, &traits, direction);
                 if cost < best_cost {
                     best_cost = cost;
                     best = direction;
@@ -118,13 +118,12 @@ impl BotPersonality {
 /// 沿 `direction` 移动 `time` 秒后玩家的位置。
 fn player_rect_after(
     world: &GameWorld,
-    layout: &LayoutContext,
     direction: Vec2,
     time: f32,
 ) -> Rect {
     let rect = world.player().rect;
-    let limit = layout.screen().size() - rect.size();
-    let moved = rect.point() + direction * layout.world(PLAYER_SPEED) * time;
+    let limit = CANVAS.size() - rect.size();
+    let moved = rect.point() + direction * PLAYER_SPEED * time;
     let position = moved.clamp(Vec2::ZERO, limit);
     Rect::new(position.x, position.y, rect.w, rect.h)
 }
@@ -141,11 +140,10 @@ fn expand(rect: Rect, margin: f32) -> Rect {
 /// 预演一小段未来，累计被子弹或敌机碰到的代价，越早发生代价越高。
 fn danger_cost(
     world: &GameWorld,
-    layout: &LayoutContext,
     traits: &BotTraits,
     direction: Vec2,
 ) -> f32 {
-    let margin = layout.world(traits.safety_margin);
+    let margin = traits.safety_margin;
     let hitbox = world.player().hitbox();
     let hitbox_offset = hitbox.point() - world.player().rect.point();
 
@@ -153,7 +151,7 @@ fn danger_cost(
     for step in 1..=LOOKAHEAD_STEPS {
         let progress = step as f32 / LOOKAHEAD_STEPS as f32;
         let time = traits.lookahead * progress;
-        let body = player_rect_after(world, layout, direction, time);
+        let body = player_rect_after(world, direction, time);
         let hit_zone = expand(
             Rect::new(
                 body.x + hitbox_offset.x,
@@ -183,20 +181,18 @@ fn danger_cost(
 /// 走位代价：偏离最靠前的敌人、偏离常驻高度都会增加代价。
 fn position_cost(
     world: &GameWorld,
-    layout: &LayoutContext,
     traits: &BotTraits,
     direction: Vec2,
 ) -> f32 {
-    let screen = layout.screen();
-    let rect = player_rect_after(world, layout, direction, POSITION_LOOKAHEAD);
+    let rect = player_rect_after(world, direction, POSITION_LOOKAHEAD);
     let target_x = world
         .enemies()
         .iter()
         .filter(|enemy| enemy.rect.bottom() < world.player().rect.top())
         .max_by(|a, b| a.rect.y.total_cmp(&b.rect.y))
-        .map_or(screen.center().x, |enemy| enemy.rect.center().x);
-    let home_y = screen.h - rect.h - layout.world(traits.home_height);
+        .map_or(CANVAS.center().x, |enemy| enemy.rect.center().x);
+    let home_y = CANVAS.h - rect.h - traits.home_height;
 
-    (rect.center().x - target_x).abs() / screen.w * traits.aim_weight
-        + (rect.y - home_y).abs() / screen.h * 20.0
+    (rect.center().x - target_x).abs() / CANVAS.w * traits.aim_weight
+        + (rect.y - home_y).abs() / CANVAS.h * 20.0
 }

@@ -10,7 +10,7 @@ use crate::game::inventory::WeaponInventory;
 use crate::game::player::Player;
 use crate::game::reward::{Combo, RewardPopup, Tally};
 use crate::game::{ConsumableType, WeaponType};
-use crate::runtime::{FrameInput, LayoutContext};
+use crate::runtime::FrameInput;
 
 /// 游戏世界：持有所有实体与本局数据，负责推进规则。
 /// 字段对外私有，UI 通过只读访问器读取，购买逻辑通过 `try_*` 方法修改。
@@ -26,9 +26,9 @@ pub struct GameWorld {
 }
 
 impl GameWorld {
-    pub fn new(layout: &LayoutContext) -> Self {
+    pub fn new() -> Self {
         Self {
-            player: Player::new(layout),
+            player: Player::new(),
             player_bullets: BulletPool::new(MAX_PLAYER_BULLETS),
             enemies: Vec::with_capacity(MAX_ENEMIES),
             enemy_bullets: BulletPool::new(MAX_ENEMY_BULLETS),
@@ -41,8 +41,8 @@ impl GameWorld {
 
     /// 开始新一局：难度随击杀数一起归零。
     /// 勋章与已购武器跨局保留（商店购买长期生效）。
-    pub fn reset(&mut self, layout: &LayoutContext) {
-        self.player = Player::new(layout);
+    pub fn reset(&mut self) {
+        self.player = Player::new();
         self.player_bullets.clear();
         self.enemies.clear();
         self.enemy_bullets.clear();
@@ -116,51 +116,49 @@ impl GameWorld {
         self.weapon.switch_to(weapon_type);
     }
 
-    pub fn update_background(&mut self, dt: f32, layout: &LayoutContext) {
-        self.bg_scroll_y += layout.world(BG_SCROLL_SPEED) * dt;
+    pub fn update_background(&mut self, dt: f32) {
+        self.bg_scroll_y += BG_SCROLL_SPEED * dt;
     }
 
     /// 推进一帧游戏逻辑。返回 `true` 表示玩家阵亡、游戏结束。
-    pub fn update_playing(&mut self, dt: f32, layout: &LayoutContext, input: &FrameInput) -> bool {
+    pub fn update_playing(&mut self, dt: f32, input: &FrameInput) -> bool {
         let difficulty = Difficulty::new(self.tally.kills);
 
         self.tally.update(dt);
 
         // 移动与生成
-        self.player.update(dt, layout, input);
-        self.fire_player_weapon(layout);
-        self.player_bullets.update(dt, layout.screen());
-        self.enemy_bullets.update(dt, layout.screen());
-        self.spawn_enemies(dt, layout, &difficulty);
-        self.move_enemies(dt, layout);
+        self.player.update(dt, input);
+        self.fire_player_weapon();
+        self.player_bullets.update(dt, CANVAS);
+        self.enemy_bullets.update(dt, CANVAS);
+        self.spawn_enemies(dt, &difficulty);
+        self.move_enemies(dt);
 
         // 先结算击杀，保证被打死的敌人不会再开火或撞机
         self.resolve_player_bullet_hits();
-        self.fire_enemy_weapons(dt, layout, &difficulty);
+        self.fire_enemy_weapons(dt, &difficulty);
         self.resolve_ramming();
         self.resolve_enemy_bullet_hits();
 
         self.player.is_dead()
     }
 
-    fn fire_player_weapon(&mut self, layout: &LayoutContext) {
+    fn fire_player_weapon(&mut self) {
         if self.player.fire_cooldown > 0.0 {
             return;
         }
         let weapon = self.weapon.current;
         self.player.fire_cooldown = weapon.fire_rate();
 
-        let w = layout.world(BULLET_W);
-        let h = layout.world(BULLET_H);
-        let x = self.player.rect.center().x - w / 2.0;
+        let x = self.player.rect.center().x - BULLET_W / 2.0;
         self.player_bullets.fire(
-            Rect::new(x, self.player.rect.y, w, h),
-            layout.world(BULLET_SPEED),
+            Rect::new(x, self.player.rect.y, BULLET_W, BULLET_H),
+            BULLET_SPEED,
             fan_angles(-FRAC_PI_2, weapon.bullet_count(), WEAPON_SPREAD_ANGLE),
         );
     }
 
-    fn spawn_enemies(&mut self, dt: f32, layout: &LayoutContext, difficulty: &Difficulty) {
+    fn spawn_enemies(&mut self, dt: f32, difficulty: &Difficulty) {
         self.enemy_spawn_timer -= dt;
         if self.enemy_spawn_timer > 0.0 {
             return;
@@ -168,22 +166,22 @@ impl GameWorld {
         self.enemy_spawn_timer = difficulty.next_spawn_delay();
         if self.enemies.len() < MAX_ENEMIES {
             let enemy_type = difficulty.pick_enemy();
-            self.enemies.push(Enemy::spawn(enemy_type, layout, difficulty));
+            self.enemies.push(Enemy::spawn(enemy_type, difficulty));
         }
     }
 
-    fn move_enemies(&mut self, dt: f32, layout: &LayoutContext) {
+    fn move_enemies(&mut self, dt: f32) {
         for enemy in &mut self.enemies {
             enemy.update_position(dt);
         }
-        let bottom = layout.screen().bottom();
+        let bottom = CANVAS.bottom();
         self.enemies.retain(|enemy| enemy.rect.top() <= bottom);
     }
 
-    fn fire_enemy_weapons(&mut self, dt: f32, layout: &LayoutContext, difficulty: &Difficulty) {
+    fn fire_enemy_weapons(&mut self, dt: f32, difficulty: &Difficulty) {
         let target = self.player.hitbox().center();
         for enemy in &mut self.enemies {
-            enemy.update_fire(dt, layout, difficulty, target, &mut self.enemy_bullets);
+            enemy.update_fire(dt, difficulty, target, &mut self.enemy_bullets);
         }
     }
 
@@ -233,24 +231,20 @@ mod tests {
 
     const DT: f32 = 1.0 / 60.0;
 
-    fn layout() -> LayoutContext {
-        LayoutContext::for_screen(600.0, 900.0, 1.0)
-    }
-
     /// 不会刷怪、玩家也不会开火的世界，便于单独验证某条规则。
     fn quiet_world() -> GameWorld {
-        let mut world = GameWorld::new(&layout());
+        let mut world = GameWorld::new();
         world.enemy_spawn_timer = f32::MAX;
         world.player.fire_cooldown = f32::MAX;
         world
     }
 
     fn step(world: &mut GameWorld) -> bool {
-        world.update_playing(DT, &layout(), &FrameInput::default())
+        world.update_playing(DT, &FrameInput::default())
     }
 
     fn enemy_at(enemy_type: EnemyType, x: f32, y: f32) -> Enemy {
-        let mut enemy = Enemy::spawn(enemy_type, &layout(), &Difficulty::new(0));
+        let mut enemy = Enemy::spawn(enemy_type, &Difficulty::new(0));
         enemy.rect.x = x;
         enemy.rect.y = y;
         enemy
@@ -269,7 +263,7 @@ mod tests {
                 step(&mut world);
             }
             world.enemies.clear(); // 排除撞机
-            for _ in 0..240 {
+            for _ in 0..360 {
                 step(&mut world);
             }
             assert_eq!(world.player.hp, PLAYER_INITIAL_HP - 1, "{enemy_type:?}");
@@ -354,7 +348,7 @@ mod tests {
         }
         world.tally.medals = 7;
         world.enemies.push(enemy_at(EnemyType::Gunner, 0.0, 0.0));
-        world.reset(&layout());
+        world.reset();
         assert_eq!((world.score(), world.kills(), world.medals()), (0, 0, 7));
         assert!(world.enemies().is_empty());
         assert_eq!(world.combo().count(), 0);

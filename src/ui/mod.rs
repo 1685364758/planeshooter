@@ -50,19 +50,19 @@ impl<'a> Ui<'a> {
     ) -> (f32, f32, f32, f32) {
         let w = self.layout.ui(w_design);
         let h = self.layout.ui(h_design);
-        let x = (screen_width() - w) / 2.0;
-        let y = (screen_height() - h) / 2.0;
+        let x = (CANVAS.w - w) / 2.0;
+        let y = (CANVAS.h - h) / 2.0;
         draw_rectangle(x, y, w, h, Color::new(0.0, 0.0, 0.0, bg_alpha));
         (x, y, w, h)
     }
 
     /// 绘制居中标题文本。
     pub fn title(&self, text: &str, y: f32, design_size: f32, color: Color) {
-        let font_size = self.layout.font_size(design_size);
+        let font_size = self.layout.ui(design_size);
         let text_w = measure_text(text, &self.assets.font, font_size);
         draw_text_ex(
             text,
-            (screen_width() - text_w) / 2.0,
+            (CANVAS.w - text_w) / 2.0,
             y,
             TextParams {
                 font: &self.assets.font,
@@ -101,12 +101,12 @@ impl<'a> Ui<'a> {
             draw_rectangle_lines(x, y, w, h, self.layout.ui(2.0), border_color);
         }
 
-        let font_size = self.layout.font_size(style.text_size);
+        let font_size = self.layout.ui(style.text_size);
         let text_w = measure_text(text, &self.assets.font, font_size);
         draw_text_ex(
             text,
             x + (w - text_w) / 2.0,
-            y + (h - font_size as f32) / 2.0 + font_size as f32,
+            y + (h - font_size) / 2.0 + font_size,
             TextParams {
                 font: &self.assets.font,
                 font_size,
@@ -132,7 +132,7 @@ impl<'a> Ui<'a> {
         let w = self.layout.ui(design_w);
         let h = self.layout.ui(design_h);
 
-        let label_size = self.layout.font_size(24.0);
+        let label_size = self.layout.ui(24.0);
         draw_text_ex(
             label,
             x,
@@ -156,7 +156,7 @@ impl<'a> Ui<'a> {
             y + h * 0.8,
             TextParams {
                 font: &self.assets.font,
-                font_size: self.layout.font_size(20.0),
+                font_size: self.layout.ui(20.0),
                 color: WHITE,
             },
         );
@@ -176,8 +176,8 @@ impl<'a> Ui<'a> {
     pub fn draw_background(&self, bg_scroll_y: f32, mode: BackgroundMode) {
         let bg_w = self.assets.bg_tex.width();
         let bg_h = self.assets.bg_tex.height();
-        let sw = screen_width();
-        let sh = screen_height();
+        let sw = CANVAS.w;
+        let sh = CANVAS.h;
 
         match mode {
             BackgroundMode::Fill => {
@@ -242,7 +242,7 @@ impl<'a> Ui<'a> {
     /// 绘制右上角的暂停按钮。
     pub fn draw_pause_button(&self) -> bool {
         let btn_size = PAUSE_BTN_SIZE;
-        let x = screen_width() - self.layout.ui(btn_size + PAUSE_BTN_MARGIN);
+        let x = CANVAS.w - self.layout.ui(btn_size + PAUSE_BTN_MARGIN);
         let y = self.layout.ui(PAUSE_BTN_MARGIN);
 
         self.button_with_style(

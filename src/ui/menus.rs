@@ -13,16 +13,16 @@ impl<'a> Ui<'a> {
     pub fn draw_main_menu(&self, bg_scroll_y: f32) -> UiAction {
         self.draw_background(bg_scroll_y, DEFAULT_BACKGROUND_MODE);
 
-        self.title("刘子铜飞机大战", screen_height() * 0.25, 60.0, YELLOW);
+        self.title("刘子铜飞机大战", CANVAS.h * 0.25, 60.0, YELLOW);
 
         let btn_w = MENU_BUTTON_WIDTH;
         let btn_h = MENU_BUTTON_HEIGHT;
         let menu_width = self.layout.ui(btn_w);
-        let menu_x = (screen_width() - menu_width) / 2.0;
+        let menu_x = (CANVAS.w - menu_width) / 2.0;
 
         let mut vbox = VBox::new(
             menu_x,
-            screen_height() * 0.45,
+            CANVAS.h * 0.45,
             menu_width,
             self.layout.ui(MENU_BUTTON_SPACING),
         );
@@ -130,8 +130,8 @@ impl<'a> Ui<'a> {
         draw_rectangle(
             0.0,
             0.0,
-            screen_width(),
-            screen_height(),
+            CANVAS.w,
+            CANVAS.h,
             Color::new(0.0, 0.0, 0.0, 0.5),
         );
         let (x, y, w, _h) = self.draw_centered_panel(PAUSE_MENU_WIDTH, PAUSE_MENU_HEIGHT + 70.0, 0.8);
@@ -191,7 +191,7 @@ impl<'a> Ui<'a> {
 
         self.title("商店", y + self.layout.ui(30.0), 45.0, GOLD);
 
-        let font_size = self.layout.font_size(30.0);
+        let font_size = self.layout.ui(30.0);
         draw_text_ex(
             &format!("当前勋章: {}", medals),
             x + self.layout.ui(20.0),
@@ -297,7 +297,7 @@ impl<'a> Ui<'a> {
                     item_y_visible + item_h * 0.7,
                     TextParams {
                         font: &self.assets.font,
-                        font_size: self.layout.font_size(24.0),
+                        font_size: self.layout.ui(24.0),
                         color: text_color,
                     },
                 );
@@ -345,7 +345,7 @@ impl<'a> Ui<'a> {
         let (x, y, w, _h) = self.draw_centered_panel(PAUSE_MENU_WIDTH, PAUSE_MENU_HEIGHT, 0.8);
 
         let over_text = "游戏结束";
-        let font_size = self.layout.font_size(40.0);
+        let font_size = self.layout.ui(40.0);
         let over_w = measure_text(over_text, &self.assets.font, font_size);
         draw_text_ex(
             over_text,
@@ -359,14 +359,14 @@ impl<'a> Ui<'a> {
         );
 
         let score_text = format!("最终分数: {}", score);
-        let score_w = measure_text(&score_text, &self.assets.font, self.layout.font_size(24.0));
+        let score_w = measure_text(&score_text, &self.assets.font, self.layout.ui(24.0));
         draw_text_ex(
             &score_text,
             x + (w - score_w) / 2.0,
             y + self.layout.ui(80.0),
             TextParams {
                 font: &self.assets.font,
-                font_size: self.layout.font_size(24.0),
+                font_size: self.layout.ui(24.0),
                 color: YELLOW,
             },
         );

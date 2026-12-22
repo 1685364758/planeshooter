@@ -52,8 +52,8 @@ impl Ui<'_> {
             // 受伤后才显示血条
             let ratio = enemy.hp_ratio();
             if ratio < 1.0 {
-                let bar_y = rect.y - self.layout.world(8.0);
-                let bar_h = self.layout.world(5.0);
+                let bar_y = rect.y - 8.0;
+                let bar_h = 5.0;
                 draw_rectangle(rect.x, bar_y, rect.w, bar_h, RED);
                 draw_rectangle(rect.x, bar_y, rect.w * ratio, bar_h, GREEN);
             }
@@ -73,8 +73,8 @@ impl Ui<'_> {
     fn draw_reward_popup(&self, popup: &RewardPopup) {
         let progress = popup.progress();
         let alpha = (2.0 * (1.0 - progress)).min(1.0);
-        let font_size = self.layout.font_size(28.0);
-        let line_h = font_size as f32;
+        let font_size = self.layout.ui(28.0);
+        let line_h = font_size;
 
         let mut lines = vec![(format!("+{}", popup.reward.score), YELLOW)];
         if popup.reward.medals > 0 {
@@ -82,12 +82,12 @@ impl Ui<'_> {
         }
 
         // 敌人可能在屏幕边缘被击杀，把文字限制在屏幕内
-        let rise = self.layout.world(REWARD_POPUP_RISE) * progress;
+        let rise = REWARD_POPUP_RISE * progress;
         let top = (popup.position.y - rise).max(line_h);
         let shadow = self.layout.ui(2.0);
         for (i, (text, color)) in lines.iter().enumerate() {
             let text_w = measure_text(text, &self.assets.font, font_size);
-            let max_x = (screen_width() - text_w).max(0.0);
+            let max_x = (CANVAS.w - text_w).max(0.0);
             let x = (popup.position.x - text_w / 2.0).clamp(0.0, max_x);
             let y = top + line_h * i as f32;
             // 先画一层黑色阴影，保证在杂乱背景上看得清
@@ -131,7 +131,7 @@ impl Ui<'_> {
                 self.layout.ui(30.0 + 35.0 * i as f32),
                 TextParams {
                     font: &self.assets.font,
-                    font_size: self.layout.font_size(30.0),
+                    font_size: self.layout.ui(30.0),
                     color,
                 },
             );

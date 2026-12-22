@@ -1,12 +1,24 @@
 //! 游戏常量模块
 //! 存放游戏中使用的各种配置参数和固定数值
 
-/// 设计参考宽度（所有固定像素值基于此宽度设计，运行时乘以缩放倍率）
-pub const DESIGN_WIDTH: f32 = 600.0;
+use macroquad::math::Rect;
 
-/// 玩家移动速度（像素/秒，基于 DESIGN_WIDTH）
+/// 固定画布（9:20）。所有游戏逻辑与界面都使用画布坐标，与窗口大小无关，
+/// 由 `runtime::viewport` 负责缩放到窗口中。
+pub const CANVAS: Rect = Rect {
+    x: 0.0,
+    y: 0.0,
+    w: 600.0,
+    h: 600.0 * 20.0 / 9.0,
+};
+/// 默认窗口宽度
+pub const WINDOW_WIDTH: i32 = 432;
+/// 默认窗口高度
+pub const WINDOW_HEIGHT: i32 = 960;
+
+/// 玩家移动速度（画布单位/秒）
 pub const PLAYER_SPEED: f32 = 400.0;
-/// 子弹移动速度（像素/秒）
+/// 子弹移动速度（画布单位/秒）
 pub const BULLET_SPEED: f32 = 700.0;
 /// 被击中后无敌时间（秒）
 pub const INVINCIBLE_TIME: f32 = 3.0;
@@ -123,7 +135,7 @@ pub const SHOP_ITEM_HEIGHT: f32 = 60.0;
 /// 商店商品项间距
 pub const SHOP_ITEM_SPACING: f32 = 10.0;
 
-/// 背景滚动速度（像素/秒，基于 DESIGN_WIDTH）
+/// 背景滚动速度（画布单位/秒）
 pub const BG_SCROLL_SPEED: f32 = 100.0;
 
 /// 界面缩放最小值

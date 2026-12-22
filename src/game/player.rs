@@ -1,7 +1,7 @@
 use macroquad::prelude::*;
 
 use crate::constants::*;
-use crate::runtime::{FrameInput, LayoutContext};
+use crate::runtime::FrameInput;
 
 /// 玩家飞机。
 pub struct Player {
@@ -15,16 +15,13 @@ pub struct Player {
 
 impl Player {
     /// 创建一名处于初始状态的玩家，位于屏幕底部中央。
-    pub fn new(layout: &LayoutContext) -> Self {
-        let w = layout.world(PLAYER_W);
-        let h = layout.world(PLAYER_H);
-        let screen = layout.screen();
+    pub fn new() -> Self {
         Self {
             rect: Rect::new(
-                (screen.w - w) / 2.0,
-                screen.h - h - layout.world(20.0),
-                w,
-                h,
+                (CANVAS.w - PLAYER_W) / 2.0,
+                CANVAS.h - PLAYER_H - 20.0,
+                PLAYER_W,
+                PLAYER_H,
             ),
             hp: PLAYER_INITIAL_HP,
             invincible_timer: 0.0,
@@ -55,13 +52,13 @@ impl Player {
     }
 
     /// 处理移动（键盘或拖动）并推进计时器。
-    pub fn update(&mut self, dt: f32, layout: &LayoutContext, input: &FrameInput) {
-        self.update_movement(dt, layout, input);
+    pub fn update(&mut self, dt: f32, input: &FrameInput) {
+        self.update_movement(dt, input);
         self.fire_cooldown = (self.fire_cooldown - dt).max(0.0);
         self.invincible_timer = (self.invincible_timer - dt).max(0.0);
     }
 
-    fn update_movement(&mut self, dt: f32, layout: &LayoutContext, input: &FrameInput) {
+    fn update_movement(&mut self, dt: f32, input: &FrameInput) {
         let mouse = Vec2::from(input.mouse_position);
         if !input.mouse_down {
             self.drag_offset = None;
@@ -72,11 +69,11 @@ impl Player {
         let position = match self.drag_offset {
             Some(offset) => mouse - offset,
             None => {
-                let step = layout.world(PLAYER_SPEED) * dt;
+                let step = PLAYER_SPEED * dt;
                 self.rect.point() + vec2(input.move_x, input.move_y) * step
             }
         };
-        let limit = layout.screen().size() - self.rect.size();
+        let limit = CANVAS.size() - self.rect.size();
         self.rect.move_to(position.clamp(Vec2::ZERO, limit));
     }
 }
@@ -87,7 +84,7 @@ mod tests {
 
     #[test]
     fn invincibility_blocks_consecutive_damage() {
-        let mut player = Player::new(&LayoutContext::for_screen(600.0, 900.0, 1.0));
+        let mut player = Player::new();
         assert!(player.take_damage(1));
         assert!(!player.take_damage(1));
         assert_eq!(player.hp, PLAYER_INITIAL_HP - 1);

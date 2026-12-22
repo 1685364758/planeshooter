@@ -8,6 +8,8 @@ use std::sync::Arc;
 
 use macroquad::prelude::*;
 
+use crate::runtime::Viewport;
+
 const FONT_DATA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/unifont_ui.bin"));
 
 const BASE_HEIGHT: f32 = 16.0;
@@ -30,7 +32,7 @@ pub struct UiFont {
 
 pub struct TextParams<'a> {
     pub font: &'a UiFont,
-    pub font_size: u16,
+    pub font_size: f32,
     pub color: Color,
 }
 
@@ -103,9 +105,9 @@ impl UiFont {
         }
     }
 
-    /// 测量文本渲染宽度（像素）。所有调用点只关心宽度，故只返回宽度。
-    pub fn measure_text(&self, text: &str, font_size: u16) -> f32 {
-        let scale = font_size as f32 / BASE_HEIGHT;
+    /// 测量文本渲染宽度（画布单位）。所有调用点只关心宽度，故只返回宽度。
+    pub fn measure_text(&self, text: &str, font_size: f32) -> f32 {
+        let scale = snap_to_pixel(font_size) / BASE_HEIGHT;
         text.chars().map(|ch| self.glyph_advance(ch) * scale).sum()
     }
 
@@ -117,10 +119,10 @@ impl UiFont {
     }
 
     fn draw_text_ex(&self, text: &str, x: f32, y: f32, params: &TextParams) {
-        let font_size = params.font_size;
-        let scale = font_size as f32 / BASE_HEIGHT;
-        let mut cursor_x = x;
-        let top_y = y - font_size as f32;
+        let font_size = snap_to_pixel(params.font_size);
+        let scale = font_size / BASE_HEIGHT;
+        let mut cursor_x = snap_to_pixel(x);
+        let top_y = snap_to_pixel(y) - font_size;
 
         if scale > 0.0 {
             for ch in text.chars() {
@@ -148,7 +150,13 @@ impl UiFont {
     }
 }
 
-pub fn measure_text(text: &str, font: &UiFont, font_size: u16) -> f32 {
+/// 把画布长度对齐到整数个物理像素，避免位图字体缩放后笔画粗细不均或缺失。
+fn snap_to_pixel(value: f32) -> f32 {
+    let pixels = Viewport::current().pixels_per_unit();
+    (value * pixels).round() / pixels
+}
+
+pub fn measure_text(text: &str, font: &UiFont, font_size: f32) -> f32 {
     font.measure_text(text, font_size)
 }
 

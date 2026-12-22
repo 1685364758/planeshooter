@@ -31,7 +31,7 @@ impl Ui<'_> {
 
     /// 右上角自上而下排列的小按钮。
     fn corner_button(&self, row: usize, text: &str) -> bool {
-        let x = screen_width() - self.layout.ui(SPECTATE_BTN_WIDTH + PAUSE_BTN_MARGIN);
+        let x = CANVAS.w - self.layout.ui(SPECTATE_BTN_WIDTH + PAUSE_BTN_MARGIN);
         let row_h = PAUSE_BTN_SIZE + PAUSE_BTN_MARGIN;
         let y = self.layout.ui(PAUSE_BTN_MARGIN + row_h * row as f32);
         self.button_with_style(

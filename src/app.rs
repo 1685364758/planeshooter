@@ -27,10 +27,10 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(layout: &LayoutContext, initial_ui_scale: f32) -> Self {
+    pub fn new() -> Self {
         Self {
-            world: GameWorld::new(layout),
-            settings: GameSettings::new(initial_ui_scale),
+            world: GameWorld::new(),
+            settings: GameSettings::new(),
             state: GameState::MainMenu,
             previous_state: GameState::MainMenu,
             shop_scroll_state: ScrollViewState::new(),
@@ -48,29 +48,30 @@ impl App {
         );
     }
 
-    pub fn update(&mut self, dt: f32, layout: &LayoutContext, input: &FrameInput) {
+    pub fn update(&mut self, dt: f32, input: &FrameInput) {
         self.handle_global_input(input);
         if let Some(bot_match) = &mut self.bot_match {
-            bot_match.update(dt, layout);
+            bot_match.update(dt);
             return;
         }
-        self.world.update_background(dt, layout);
+        self.world.update_background(dt);
 
-        if self.state == GameState::Playing && self.world.update_playing(dt, layout, input) {
+        if self.state == GameState::Playing && self.world.update_playing(dt, input) {
             self.state = GameState::GameOver;
         }
     }
 
-    pub fn draw(&mut self, layout: &LayoutContext, assets: &Assets, input: &FrameInput) {
-        let ui = Ui::new(layout, assets, input);
+    pub fn draw(&mut self, assets: &Assets, input: &FrameInput) {
+        let layout = LayoutContext::new(self.settings.ui_scale);
+        let ui = Ui::new(&layout, assets, input);
 
         match self.state {
-            GameState::MainMenu => self.handle_main_menu(ui, layout),
+            GameState::MainMenu => self.handle_main_menu(ui),
             GameState::Playing => self.draw_playing(ui),
             GameState::Paused => self.handle_pause_menu(ui),
             GameState::Shop => self.handle_shop(ui),
             GameState::Settings => self.handle_settings(ui, assets),
-            GameState::GameOver => self.handle_game_over(ui, layout),
+            GameState::GameOver => self.handle_game_over(ui),
             GameState::Spectating => self.handle_spectate(ui),
         }
     }
@@ -89,13 +90,13 @@ impl App {
         }
     }
 
-    fn handle_main_menu(&mut self, ui: Ui<'_>, layout: &LayoutContext) {
+    fn handle_main_menu(&mut self, ui: Ui<'_>) {
         match ui.draw_main_menu(self.world.bg_scroll_y()) {
             UiAction::StartGame => {
-                self.world.reset(layout);
+                self.world.reset();
                 self.state = GameState::Playing;
             }
-            UiAction::StartSpectate => self.start_spectate(layout),
+            UiAction::StartSpectate => self.start_spectate(),
             UiAction::OpenSettings => {
                 self.previous_state = GameState::MainMenu;
                 self.state = GameState::Settings;
@@ -105,8 +106,8 @@ impl App {
         }
     }
 
-    fn start_spectate(&mut self, layout: &LayoutContext) {
-        self.bot_match = Some(BotMatch::new(layout, BotPersonality::random()));
+    fn start_spectate(&mut self) {
+        self.bot_match = Some(BotMatch::new(BotPersonality::random()));
         self.state = GameState::Spectating;
     }
 
@@ -181,10 +182,10 @@ impl App {
         }
     }
 
-    fn handle_game_over(&mut self, ui: Ui<'_>, layout: &LayoutContext) {
+    fn handle_game_over(&mut self, ui: Ui<'_>) {
         match ui.draw_game_over(self.world.score(), self.world.bg_scroll_y()) {
             UiAction::StartGame => {
-                self.world.reset(layout);
+                self.world.reset();
                 self.state = GameState::Playing;
             }
             UiAction::ToMainMenu => self.state = GameState::MainMenu,
@@ -199,19 +200,18 @@ mod tests {
 
     #[test]
     fn spectating_never_touches_player_data() {
-        let layout = LayoutContext::for_screen(600.0, 900.0, 1.0);
-        let mut app = App::new(&layout, 1.0);
-        app.start_spectate(&layout);
+        let mut app = App::new();
+        app.start_spectate();
 
         let input = FrameInput::default();
         while app.bot_match.as_ref().unwrap().world().kills() < 5 {
-            app.update(1.0 / 60.0, &layout, &input);
+            app.update(1.0 / 60.0, &input);
         }
         let escape = FrameInput {
             escape_pressed: true,
             ..FrameInput::default()
         };
-        app.update(1.0 / 60.0, &layout, &escape);
+        app.update(1.0 / 60.0, &escape);
 
         assert!(app.state == GameState::MainMenu);
         assert!(app.bot_match.is_none());

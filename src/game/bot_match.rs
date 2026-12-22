@@ -1,7 +1,6 @@
 use crate::constants::BOT_MATCH_RESTART_DELAY;
 use crate::game::bot::BotPersonality;
 use crate::game::world::GameWorld;
-use crate::runtime::LayoutContext;
 
 /// 观战可选的倍速。
 const SPEEDS: [u32; 3] = [1, 2, 4];
@@ -17,9 +16,9 @@ pub struct BotMatch {
 }
 
 impl BotMatch {
-    pub fn new(layout: &LayoutContext, personality: BotPersonality) -> Self {
+    pub fn new(personality: BotPersonality) -> Self {
         Self {
-            world: GameWorld::new(layout),
+            world: GameWorld::new(),
             personality,
             speed_index: 0,
             restart_timer: None,
@@ -49,20 +48,20 @@ impl BotMatch {
     }
 
     /// 观战用：按倍速推进一帧，结束后倒计时并自动换一个机器人重新开局。
-    pub fn update(&mut self, dt: f32, layout: &LayoutContext) {
+    pub fn update(&mut self, dt: f32) {
         if let Some(timer) = &mut self.restart_timer {
             *timer -= dt;
             if *timer <= 0.0 {
                 *self = Self {
                     speed_index: self.speed_index,
-                    ..Self::new(layout, BotPersonality::random())
+                    ..Self::new(BotPersonality::random())
                 };
             }
             return;
         }
         // 倍速靠多次推进实现，而不是放大 dt，避免子弹一步跨过目标。
         for _ in 0..self.speed() {
-            if self.step(dt, layout) {
+            if self.step(dt) {
                 self.restart_timer = Some(BOT_MATCH_RESTART_DELAY);
                 break;
             }
@@ -70,36 +69,31 @@ impl BotMatch {
     }
 
     /// 推进一步游戏逻辑，返回 `true` 表示机器人阵亡。不依赖窗口，可用于自动化模拟。
-    pub fn step(&mut self, dt: f32, layout: &LayoutContext) -> bool {
+    pub fn step(&mut self, dt: f32) -> bool {
         self.personality.shop(&mut self.world);
-        let input = self.personality.decide(&self.world, layout);
-        self.world.update_background(dt, layout);
-        self.world.update_playing(dt, layout, &input)
+        let input = self.personality.decide(&self.world);
+        self.world.update_background(dt);
+        self.world.update_playing(dt, &input)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::constants::PLAYER_INITIAL_HP;
+    use crate::constants::{CANVAS, PLAYER_INITIAL_HP};
     use crate::game::WeaponType;
     use crate::runtime::FrameInput;
 
     const DT: f32 = 1.0 / 60.0;
     const TIME_LIMIT: f32 = 1200.0;
 
-    fn layout() -> LayoutContext {
-        LayoutContext::for_screen(600.0, 900.0, 1.0)
-    }
-
     /// 无界面跑完一局，返回存活秒数与结束时的对局。
     fn run(personality: BotPersonality) -> (f32, BotMatch) {
-        let layout = layout();
-        let mut game = BotMatch::new(&layout, personality);
+        let mut game = BotMatch::new(personality);
         let mut time = 0.0;
         while time < TIME_LIMIT {
             time += DT;
-            if game.step(DT, &layout) {
+            if game.step(DT) {
                 break;
             }
         }
@@ -114,12 +108,11 @@ mod tests {
     #[test]
     fn every_personality_clearly_outlives_an_idle_player() {
         const RUNS: usize = 7;
-        let layout = layout();
         let mut idle: Vec<f32> = (0..RUNS)
             .map(|_| {
-                let mut world = GameWorld::new(&layout);
+                let mut world = GameWorld::new();
                 let mut time = 0.0;
-                while !world.update_playing(DT, &layout, &FrameInput::default()) {
+                while !world.update_playing(DT, &FrameInput::default()) {
                     time += DT;
                 }
                 time
@@ -134,14 +127,13 @@ mod tests {
 
     #[test]
     fn bot_stays_on_screen_and_never_overspends() {
-        let layout = layout();
         for personality in BotPersonality::ALL {
-            let mut game = BotMatch::new(&layout, personality);
+            let mut game = BotMatch::new(personality);
             for _ in 0..60 * 120 {
-                let finished = game.step(DT, &layout);
+                let finished = game.step(DT);
                 let rect = game.world().player().rect;
-                assert!(rect.x >= 0.0 && rect.right() <= 600.0);
-                assert!(rect.y >= 0.0 && rect.bottom() <= 900.0);
+                assert!(rect.x >= 0.0 && rect.right() <= CANVAS.w);
+                assert!(rect.y >= 0.0 && rect.bottom() <= CANVAS.h);
                 assert!(game.world().medals() >= 0);
                 if finished {
                     break;
@@ -152,13 +144,12 @@ mod tests {
 
     #[test]
     fn next_match_starts_from_scratch_but_keeps_speed() {
-        let layout = layout();
         let (_, mut game) = run(BotPersonality::Veteran);
         game.cycle_speed();
         game.restart_timer = Some(BOT_MATCH_RESTART_DELAY);
-        game.update(BOT_MATCH_RESTART_DELAY / 2.0, &layout);
+        game.update(BOT_MATCH_RESTART_DELAY / 2.0);
         assert!(game.restart_countdown().is_some());
-        game.update(BOT_MATCH_RESTART_DELAY, &layout);
+        game.update(BOT_MATCH_RESTART_DELAY);
 
         assert!(game.restart_countdown().is_none());
         assert_eq!(game.speed(), 2);

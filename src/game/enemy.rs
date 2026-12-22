@@ -10,7 +10,6 @@ use macroquad::prelude::*;
 use crate::constants::*;
 use crate::game::bullet::{fan_angles, BulletPool};
 use crate::game::difficulty::{Difficulty, SpawnRule};
-use crate::runtime::LayoutContext;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum EnemyType {
@@ -32,7 +31,7 @@ pub enum EnemySprite {
     Face,
 }
 
-/// 敌人基础属性（设计像素，速度为 像素/秒）。
+/// 敌人基础属性（画布单位，速度为 单位/秒）。
 pub struct EnemyStats {
     pub size: f32,
     pub hp: i32,
@@ -49,7 +48,7 @@ pub enum FirePattern {
     Fan { count: usize, spread: f32 },
 }
 
-/// 敌人攻击配置（设计像素，`interval` 为秒）。
+/// 敌人攻击配置（画布单位，`interval` 为秒）。
 pub struct Attack {
     pub pattern: FirePattern,
     pub interval: f32,
@@ -123,10 +122,10 @@ pub struct Enemy {
 
 impl Enemy {
     /// 在屏幕上沿外侧的随机水平位置生成。
-    pub fn spawn(enemy_type: EnemyType, layout: &LayoutContext, difficulty: &Difficulty) -> Self {
+    pub fn spawn(enemy_type: EnemyType, difficulty: &Difficulty) -> Self {
         let stats = enemy_type.stats();
-        let size = layout.world(stats.size);
-        let x = rand::gen_range(0.0, layout.screen().w - size);
+        let size = stats.size;
+        let x = rand::gen_range(0.0, CANVAS.w - size);
         let max_hp = difficulty.scale_hp(stats.hp);
         // 首发延迟随机，避免同类敌人齐射。
         let fire_cooldown = enemy_type
@@ -137,7 +136,7 @@ impl Enemy {
             rect: Rect::new(x, -size, size, size),
             hp: max_hp,
             max_hp,
-            speed: layout.world(stats.speed) * difficulty.enemy_speed_factor(),
+            speed: stats.speed * difficulty.enemy_speed_factor(),
             fire_cooldown,
         }
     }
@@ -160,7 +159,6 @@ impl Enemy {
     pub fn update_fire(
         &mut self,
         dt: f32,
-        layout: &LayoutContext,
         difficulty: &Difficulty,
         target: Vec2,
         bullets: &mut BulletPool,
@@ -168,7 +166,7 @@ impl Enemy {
         let Some(attack) = self.enemy_type.attack() else {
             return;
         };
-        if self.rect.top() < 0.0 || self.rect.bottom() > layout.screen().h * ENEMY_FIRE_ZONE {
+        if self.rect.top() < 0.0 || self.rect.bottom() > CANVAS.h * ENEMY_FIRE_ZONE {
             return;
         }
         self.fire_cooldown -= dt;
@@ -183,8 +181,8 @@ impl Enemy {
             FirePattern::Aimed => ((target - muzzle).to_angle(), 1, 0.0),
             FirePattern::Fan { count, spread } => (FRAC_PI_2, count, spread),
         };
-        let size = layout.world(attack.bullet_size);
-        let speed = layout.world(attack.bullet_speed) * difficulty.bullet_speed_factor();
+        let size = attack.bullet_size;
+        let speed = attack.bullet_speed * difficulty.bullet_speed_factor();
         bullets.fire(
             Rect::new(muzzle.x - size / 2.0, muzzle.y - size / 2.0, size, size),
             speed,

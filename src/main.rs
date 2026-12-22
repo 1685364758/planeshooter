@@ -11,80 +11,45 @@ mod ui;
 mod utils;
 
 use app::App;
+use constants::{CANVAS, WINDOW_HEIGHT, WINDOW_WIDTH};
 use runtime::{
-    capture_frame_input, draw_text_ex, get_recommended_ui_scale, measure_text, Assets,
-    LayoutContext, TextParams, UiFont,
+    capture_frame_input, draw_text_ex, measure_text, Assets, FullscreenToggle, TextParams, UiFont,
+    Viewport,
 };
 
 /// 绘制启动界面的一帧
 fn draw_splash_frame(font: &UiFont) {
-    let game_title = "The Shitty Plane Shooter Game";
-    let author_text = "Heob8r Present";
-
-    clear_background(BLACK);
-
-    let sw = screen_width();
-    let sh = screen_height();
-
-    // 绘制游戏标题
-    let title_font_size = 70.0;
-    let title_w = measure_text(game_title, font, title_font_size as u16);
-    let title_x = (sw - title_w) / 2.0;
-    let title_y = sh * 0.4;
-    draw_text_ex(
-        game_title,
-        title_x,
-        title_y,
-        TextParams {
-            font,
-            font_size: title_font_size as u16,
-            color: YELLOW,
-        },
-    );
-
-    // 绘制作者名
-    let author_font_size = 60.0;
-    let author_w = measure_text(author_text, font, author_font_size as u16);
-    let author_x = (sw - author_w) / 2.0;
-    let author_y = title_y + title_font_size + 60.0;
-    draw_text_ex(
-        author_text,
-        author_x,
-        author_y,
-        TextParams {
-            font,
-            font_size: author_font_size as u16,
-            color: GREEN,
-        },
-    );
-
-    // 绘制加载提示
-    let loading_text = "Loading...";
-    let loading_font_size = 50.0;
-    let loading_w = measure_text(loading_text, font, loading_font_size as u16);
-    let loading_x = (sw - loading_w) / 2.0;
-    let loading_y = sh * 0.8;
-    draw_text_ex(
-        loading_text,
-        loading_x,
-        loading_y,
-        TextParams {
-            font,
-            font_size: loading_font_size as u16,
-            color: RED,
-        },
-    );
+    Viewport::current().begin_draw();
+    for (text, y, font_size, color) in [
+        ("The Shitty Plane Shooter Game", 0.4, 38.0, YELLOW),
+        ("Heob8r Present", 0.47, 36.0, GREEN),
+        ("Loading...", 0.8, 32.0, RED),
+    ] {
+        let x = (CANVAS.w - measure_text(text, font, font_size)) / 2.0;
+        draw_text_ex(
+            text,
+            x,
+            CANVAS.h * y,
+            TextParams {
+                font,
+                font_size,
+                color,
+            },
+        );
+    }
 }
 
 /// 窗口配置函数，定义游戏窗口的初始属性
 fn window_conf() -> Conf {
     Conf {
         window_title: "刘子铜飞机大战".to_owned(),
-        window_width: 600,
-        window_height: 900,
+        window_width: WINDOW_WIDTH,
+        window_height: WINDOW_HEIGHT,
         // icon: ,
         fullscreen: false,
-        window_resizable: false,
+        window_resizable: true,
+        // 按物理像素渲染，避免系统缩放把画面拉糊
+        high_dpi: true,
         ..Default::default()
     }
 }
@@ -107,20 +72,21 @@ async fn main() {
         next_frame().await;
     }
 
-    let initial_ui_scale = get_recommended_ui_scale();
-    let mut layout = LayoutContext::new(initial_ui_scale);
-    let mut app = App::new(&layout, initial_ui_scale);
+    let mut app = App::new();
+    let mut fullscreen = FullscreenToggle::default();
     app.start_audio(&assets);
 
     // --- 主循环 ---
     loop {
         let dt = get_frame_time(); // 获取当前帧时间间隔
         let frame_input = capture_frame_input();
-        layout = LayoutContext::new(app.settings.ui_scale);
-        app.update(dt, &layout, &frame_input);
+        if frame_input.fullscreen_pressed {
+            fullscreen.toggle();
+        }
+        app.update(dt, &frame_input);
 
-        clear_background(BLACK);
-        app.draw(&layout, &assets, &frame_input);
+        Viewport::current().begin_draw();
+        app.draw(&assets, &frame_input);
 
         next_frame().await
     }
