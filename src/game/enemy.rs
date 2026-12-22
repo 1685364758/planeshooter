@@ -103,7 +103,7 @@ impl EnemyType {
     pub fn spawn_rule(self) -> SpawnRule {
         match self {
             EnemyType::Raider   => SpawnRule { unlock_kills: 0,  weight: 80.0 },
-            EnemyType::Bruiser    => SpawnRule { unlock_kills: 0,  weight: 20.0 },
+            EnemyType::Bruiser  => SpawnRule { unlock_kills: 0,  weight: 20.0 },
             EnemyType::Gunner   => SpawnRule { unlock_kills: 15, weight: 45.0 },
             EnemyType::Sniper   => SpawnRule { unlock_kills: 35, weight: 30.0 },
             EnemyType::Spreader => SpawnRule { unlock_kills: 60, weight: 20.0 },
