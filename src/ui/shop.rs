@@ -51,13 +51,25 @@ impl ShopRow {
                     Self::for_sale(name, description, weapon.price(), game.medals(), buy)
                 }
             }
-            ShopItemType::Consumable(consumable) => Self::for_sale(
-                consumable.name(),
-                consumable.description(),
-                consumable.price(),
-                game.medals(),
-                UiAction::BuyConsumable(consumable),
-            ),
+            ShopItemType::Consumable(consumable) => {
+                let row = Self::for_sale(
+                    consumable.name(),
+                    consumable.description(),
+                    consumable.price(),
+                    game.medals(),
+                    UiAction::BuyConsumable(consumable),
+                );
+                // 消耗品可反复购买，用青色和“/次”与一次性买断的武器区分。
+                Self {
+                    status: format!("{}/次", row.status),
+                    bg_color: if row.action == UiAction::None {
+                        Color::new(0.04, 0.17, 0.19, 1.0)
+                    } else {
+                        Color::new(0.0, 0.4, 0.45, 1.0)
+                    },
+                    ..row
+                }
+            }
         }
     }
 
