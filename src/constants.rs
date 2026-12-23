@@ -56,12 +56,12 @@ pub const REWARD_POPUP_TIME: f32 = 1.0;
 pub const REWARD_POPUP_RISE: f32 = 60.0;
 
 // ================== 武器系统常量 ==================
-/// 基础武器射击频率
-pub const WEAPON_BASIC_FIRE_RATE: f32 = 0.25;
-/// 快速武器射击频率
-pub const WEAPON_RAPID_FIRE_RATE: f32 = 0.12;
-/// 葡萄弹射击频率
-pub const WEAPON_SPREAD_FIRE_RATE: f32 = 0.30;
+/// 基础武器射击间隔（秒）
+pub const WEAPON_BASIC_FIRE_INTERVAL: f32 = 0.25;
+/// 快速武器射击间隔（秒）
+pub const WEAPON_RAPID_FIRE_INTERVAL: f32 = 0.12;
+/// 葡萄弹射击间隔（秒）
+pub const WEAPON_SPREAD_FIRE_INTERVAL: f32 = 0.30;
 
 /// 葡萄弹子弹数量
 pub const WEAPON_SPREAD_COUNT: usize = 5;
@@ -86,20 +86,10 @@ pub const BULLET_W: f32 = 12.0;
 /// 子弹高度
 pub const BULLET_H: f32 = 24.0;
 
-/// 暂停菜单宽度
-pub const PAUSE_MENU_WIDTH: f32 = 300.0;
-/// 暂停菜单高度
-pub const PAUSE_MENU_HEIGHT: f32 = 250.0;
-
-/// 设置菜单宽度
-pub const SETTINGS_MENU_WIDTH: f32 = 400.0;
-/// 设置菜单高度
-pub const SETTINGS_MENU_HEIGHT: f32 = 350.0;
-
-/// 商店菜单宽度
-pub const SHOP_MENU_WIDTH: f32 = 450.0;
-/// 商店菜单高度
-pub const SHOP_MENU_HEIGHT: f32 = 400.0;
+/// 普通菜单面板宽度
+pub const MENU_PANEL_WIDTH: f32 = 300.0;
+/// 面板内容与边缘的距离
+pub const PANEL_PADDING: f32 = 25.0;
 
 /// 菜单按钮宽度
 pub const MENU_BUTTON_WIDTH: f32 = 200.0;
@@ -123,25 +113,13 @@ pub const SPECTATE_BTN_WIDTH: f32 = 70.0;
 /// 机器人阵亡后到下一局开始的时间（秒）
 pub const BOT_MATCH_RESTART_DELAY: f32 = 3.0;
 
-/// 滚动条宽度
-pub const SCROLLBAR_WIDTH: f32 = 15.0;
-/// 滚动条滑块最小高度
-pub const SCROLLBAR_THUMB_MIN_HEIGHT: f32 = 30.0;
-/// 滚动条边距
-pub const SCROLLBAR_PADDING: f32 = 5.0;
-
-/// 商店商品项高度
-pub const SHOP_ITEM_HEIGHT: f32 = 60.0;
-/// 商店商品项间距
-pub const SHOP_ITEM_SPACING: f32 = 10.0;
-
 /// 背景滚动速度（画布单位/秒）
 pub const BG_SCROLL_SPEED: f32 = 100.0;
 
 /// 界面缩放最小值
 pub const UI_SCALE_MIN: f32 = 0.5;
-/// 界面缩放最大值
-pub const UI_SCALE_MAX: f32 = 2.0;
+/// 界面缩放最大值，再大商店面板会超出画布
+pub const UI_SCALE_MAX: f32 = 1.3;
 
 /// 背景填充模式
 #[allow(dead_code)]

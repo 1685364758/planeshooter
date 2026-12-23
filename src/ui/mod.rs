@@ -1,17 +1,25 @@
-//! UI 渲染模块：组合控件（`widgets`）绘制各个菜单（`menus`）、游戏画面（`scene`）与机器人观战（`spectate`）。
+//! UI 渲染模块：组合控件（`widgets`）绘制各个菜单（`menus`）、商店（`shop`）、游戏画面（`scene`）与机器人观战（`spectate`）。
 
 mod menus;
 mod scene;
+mod shop;
 mod spectate;
 mod widgets;
 
-pub use widgets::{ButtonStyle, ScrollView, ScrollViewState, UiAction, VBox};
+pub use widgets::{ButtonStyle, UiAction};
+
+use std::ops::RangeInclusive;
 
 use macroquad::prelude::*;
 
 use crate::constants::*;
 use crate::runtime::{draw_text_ex, measure_text, Assets, FrameInput, LayoutContext, TextParams};
-use crate::utils::is_point_in_rect;
+
+/// `count` 个菜单按钮竖排的总高度（设计尺寸），用于计算面板高度。
+fn menu_buttons_height(count: usize) -> f32 {
+    let count = count as f32;
+    count * MENU_BUTTON_HEIGHT + (count - 1.0) * MENU_BUTTON_SPACING
+}
 
 /// UI 渲染器：持有布局、资源与当前帧输入的不可变引用。
 pub struct Ui<'a> {
@@ -29,56 +37,68 @@ impl<'a> Ui<'a> {
         }
     }
 
-    fn is_mouse_in_rect(&self, x: f32, y: f32, width: f32, height: f32) -> bool {
-        is_point_in_rect(
-            self.input.mouse_position.0,
-            self.input.mouse_position.1,
-            x,
-            y,
-            width,
-            height,
-        )
+    /// 鼠标或手指是否位于 `rect` 内。
+    fn is_hovered(&self, rect: Rect) -> bool {
+        rect.contains(self.input.mouse_position.into())
     }
 
-    /// 在屏幕中心绘制一个半透明底框，返回其 (x, y, width, height)。
-    /// 各菜单共用，消除重复的“算居中坐标 + 画底色”代码。
-    pub fn draw_centered_panel(
-        &self,
-        w_design: f32,
-        h_design: f32,
-        bg_alpha: f32,
-    ) -> (f32, f32, f32, f32) {
-        let w = self.layout.ui(w_design);
-        let h = self.layout.ui(h_design);
+    /// 在屏幕中心绘制一个半透明底框，返回其范围。
+    pub fn draw_centered_panel(&self, design_w: f32, design_h: f32, bg_alpha: f32) -> Rect {
+        let w = self.layout.ui(design_w);
+        let h = self.layout.ui(design_h);
         let x = (CANVAS.w - w) / 2.0;
         let y = (CANVAS.h - h) / 2.0;
         draw_rectangle(x, y, w, h, Color::new(0.0, 0.0, 0.0, bg_alpha));
-        (x, y, w, h)
+        Rect::new(x, y, w, h)
     }
 
-    /// 绘制居中标题文本。
-    pub fn title(&self, text: &str, y: f32, design_size: f32, color: Color) {
-        let font_size = self.layout.ui(design_size);
-        let text_w = measure_text(text, &self.assets.font, font_size);
+    /// 绘制一行文字，`y` 为文字底部。
+    pub fn text(&self, text: &str, x: f32, y: f32, design_size: f32, color: Color) {
         draw_text_ex(
             text,
-            (CANVAS.w - text_w) / 2.0,
+            x,
             y,
             TextParams {
                 font: &self.assets.font,
-                font_size,
+                font_size: self.layout.ui(design_size),
                 color,
             },
         );
     }
 
-    /// 基础按钮：处理绘制并返回是否被点击。
-    pub fn button(&self, x: f32, y: f32, design_w: f32, design_h: f32, text: &str) -> bool {
-        self.button_with_style(x, y, design_w, design_h, text, ButtonStyle::default())
+    /// 文字绘制后的宽度。
+    pub fn text_width(&self, text: &str, design_size: f32) -> f32 {
+        measure_text(text, &self.assets.font, self.layout.ui(design_size))
     }
 
-    /// 带自定义样式的按钮。
-    pub fn button_with_style(
+    /// 绘制水平居中于屏幕的一行文字。
+    pub fn centered_text(&self, text: &str, y: f32, design_size: f32, color: Color) {
+        let x = (CANVAS.w - self.text_width(text, design_size)) / 2.0;
+        self.text(text, x, y, design_size, color);
+    }
+
+    /// 从 `y` 开始竖排一列居中的菜单按钮，返回被点击的那个对应的操作。
+    pub fn menu_buttons(&self, y: f32, entries: &[(&str, UiAction)]) -> UiAction {
+        let x = (CANVAS.w - self.layout.ui(MENU_BUTTON_WIDTH)) / 2.0;
+        let mut action = UiAction::None;
+        for (i, (text, entry_action)) in entries.iter().enumerate() {
+            let offset = (MENU_BUTTON_HEIGHT + MENU_BUTTON_SPACING) * i as f32;
+            if self.button(
+                x,
+                y + self.layout.ui(offset),
+                MENU_BUTTON_WIDTH,
+                MENU_BUTTON_HEIGHT,
+                text,
+                ButtonStyle::default(),
+            ) {
+                action = *entry_action;
+            }
+        }
+        action
+    }
+
+    /// 绘制按钮并返回是否被点击。文字过长时自动缩小字号。
+    pub fn button(
         &self,
         x: f32,
         y: f32,
@@ -87,89 +107,67 @@ impl<'a> Ui<'a> {
         text: &str,
         style: ButtonStyle,
     ) -> bool {
-        let w = self.layout.ui(design_w);
-        let h = self.layout.ui(design_h);
-        let hovered = self.is_mouse_in_rect(x, y, w, h);
+        let rect = Rect::new(x, y, self.layout.ui(design_w), self.layout.ui(design_h));
+        let hovered = self.is_hovered(rect);
 
         let bg_color = style
             .bg_color_hover
             .filter(|_| hovered)
             .unwrap_or(style.bg_color);
-
-        draw_rectangle(x, y, w, h, bg_color);
+        draw_rectangle(rect.x, rect.y, rect.w, rect.h, bg_color);
         if let Some(border_color) = style.border_color {
-            draw_rectangle_lines(x, y, w, h, self.layout.ui(2.0), border_color);
+            let border = self.layout.ui(2.0);
+            draw_rectangle_lines(rect.x, rect.y, rect.w, rect.h, border, border_color);
         }
 
-        let font_size = self.layout.ui(style.text_size);
-        let text_w = measure_text(text, &self.assets.font, font_size);
-        draw_text_ex(
+        let max_text_w = rect.w - self.layout.ui(16.0);
+        let shrink = (max_text_w / self.text_width(text, style.text_size)).min(1.0);
+        let text_size = style.text_size * shrink;
+        self.text(
             text,
-            x + (w - text_w) / 2.0,
-            y + (h - font_size) / 2.0 + font_size,
-            TextParams {
-                font: &self.assets.font,
-                font_size,
-                color: style.text_color,
-            },
+            rect.x + (rect.w - self.text_width(text, text_size)) / 2.0,
+            rect.y + (rect.h + self.layout.ui(text_size)) / 2.0,
+            text_size,
+            style.text_color,
         );
 
         hovered && self.input.mouse_released
     }
 
-    /// 滑动条：绘制并处理拖动逻辑，返回时把最新值写回 `value`。
+    /// 带标签的滑动条：标签在上方，百分比在右侧，拖动时直接修改 `value`。
     pub fn slider(
         &self,
         x: f32,
         y: f32,
-        design_w: f32,
-        design_h: f32,
-        value: &mut f32,
-        min: f32,
-        max: f32,
         label: &str,
-    ) -> bool {
-        let w = self.layout.ui(design_w);
-        let h = self.layout.ui(design_h);
-
-        let label_size = self.layout.ui(24.0);
-        draw_text_ex(
-            label,
+        value: &mut f32,
+        range: RangeInclusive<f32>,
+    ) {
+        let (min, max) = range.into_inner();
+        let rect = Rect::new(
             x,
-            y - self.layout.ui(10.0),
-            TextParams {
-                font: &self.assets.font,
-                font_size: label_size,
-                color: WHITE,
-            },
+            y,
+            self.layout.ui(SLIDER_WIDTH),
+            self.layout.ui(SLIDER_HEIGHT),
         );
 
-        draw_rectangle(x, y, w, h, GRAY);
+        self.text(label, x, y - self.layout.ui(10.0), 24.0, WHITE);
+        draw_rectangle(x, y, rect.w, rect.h, GRAY);
         let fill_ratio = ((*value - min) / (max - min)).clamp(0.0, 1.0);
-        draw_rectangle(x, y, w * fill_ratio, h, SKYBLUE);
-        draw_rectangle_lines(x, y, w, h, self.layout.ui(2.0), WHITE);
-
-        let val_text = format!("{:.0}%", *value * 100.0);
-        draw_text_ex(
-            &val_text,
-            x + w + self.layout.ui(10.0),
-            y + h * 0.8,
-            TextParams {
-                font: &self.assets.font,
-                font_size: self.layout.ui(20.0),
-                color: WHITE,
-            },
+        draw_rectangle(x, y, rect.w * fill_ratio, rect.h, SKYBLUE);
+        draw_rectangle_lines(x, y, rect.w, rect.h, self.layout.ui(2.0), WHITE);
+        self.text(
+            &format!("{:.0}%", *value * 100.0),
+            rect.right() + self.layout.ui(10.0),
+            y + rect.h * 0.8,
+            20.0,
+            WHITE,
         );
 
-        if self.input.mouse_down && self.is_mouse_in_rect(x, y, w, h) {
-            let (mx, _) = self.input.mouse_position;
-            let new_val = min + ((mx - x) / w).clamp(0.0, 1.0) * (max - min);
-            if (new_val - *value).abs() > 0.001 {
-                *value = new_val;
-                return true;
-            }
+        if self.input.mouse_down && self.is_hovered(rect) {
+            let ratio = (self.input.mouse_position.0 - x) / rect.w;
+            *value = min + ratio.clamp(0.0, 1.0) * (max - min);
         }
-        false
     }
 
     /// 绘制滚动背景。
@@ -245,7 +243,7 @@ impl<'a> Ui<'a> {
         let x = CANVAS.w - self.layout.ui(btn_size + PAUSE_BTN_MARGIN);
         let y = self.layout.ui(PAUSE_BTN_MARGIN);
 
-        self.button_with_style(
+        self.button(
             x,
             y,
             btn_size,
@@ -259,5 +257,19 @@ impl<'a> Ui<'a> {
                 text_size: 30.0,
             },
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn button_column_height_excludes_trailing_spacing() {
+        assert_eq!(menu_buttons_height(1), MENU_BUTTON_HEIGHT);
+        assert_eq!(
+            menu_buttons_height(3),
+            MENU_BUTTON_HEIGHT * 3.0 + MENU_BUTTON_SPACING * 2.0
+        );
     }
 }

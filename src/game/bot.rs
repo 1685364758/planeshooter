@@ -116,16 +116,10 @@ impl BotPersonality {
 }
 
 /// 沿 `direction` 移动 `time` 秒后玩家的位置。
-fn player_rect_after(
-    world: &GameWorld,
-    direction: Vec2,
-    time: f32,
-) -> Rect {
-    let rect = world.player().rect;
-    let limit = CANVAS.size() - rect.size();
-    let moved = rect.point() + direction * PLAYER_SPEED * time;
-    let position = moved.clamp(Vec2::ZERO, limit);
-    Rect::new(position.x, position.y, rect.w, rect.h)
+fn player_rect_after(world: &GameWorld, direction: Vec2, time: f32) -> Rect {
+    let player = world.player();
+    let position = player.position_after(direction, time);
+    Rect::new(position.x, position.y, player.rect.w, player.rect.h)
 }
 
 fn expand(rect: Rect, margin: f32) -> Rect {

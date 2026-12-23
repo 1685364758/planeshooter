@@ -68,13 +68,20 @@ impl Player {
 
         let position = match self.drag_offset {
             Some(offset) => mouse - offset,
-            None => {
-                let step = PLAYER_SPEED * dt;
-                self.rect.point() + vec2(input.move_x, input.move_y) * step
-            }
+            None => self.position_after(vec2(input.move_x, input.move_y), dt),
         };
-        let limit = CANVAS.size() - self.rect.size();
-        self.rect.move_to(position.clamp(Vec2::ZERO, limit));
+        self.rect.move_to(self.clamp_to_canvas(position));
+    }
+
+    /// 用键盘沿 `direction` 移动 `time` 秒后的左上角位置。
+    /// 斜向与直向速度相同；机器人也用它预判走位。
+    pub fn position_after(&self, direction: Vec2, time: f32) -> Vec2 {
+        let step = direction.clamp_length_max(1.0) * PLAYER_SPEED * time;
+        self.clamp_to_canvas(self.rect.point() + step)
+    }
+
+    fn clamp_to_canvas(&self, position: Vec2) -> Vec2 {
+        position.clamp(Vec2::ZERO, CANVAS.size() - self.rect.size())
     }
 }
 
@@ -92,5 +99,37 @@ mod tests {
         player.invincible_timer = 0.0;
         assert!(player.take_damage(1));
         assert_eq!(player.hp, PLAYER_INITIAL_HP - 2);
+    }
+
+    #[test]
+    fn keyboard_moves_at_same_speed_in_every_direction() {
+        for (move_x, move_y) in [(1.0, 0.0), (0.0, -1.0), (1.0, -1.0), (-1.0, -1.0)] {
+            let mut player = Player::new();
+            let start = player.rect.point();
+            let input = FrameInput {
+                move_x,
+                move_y,
+                ..FrameInput::default()
+            };
+            player.update(0.1, &input);
+            let distance = player.rect.point().distance(start);
+            assert!((distance - PLAYER_SPEED * 0.1).abs() < 0.01);
+        }
+    }
+
+    #[test]
+    fn dragging_follows_pointer_exactly() {
+        let mut player = Player::new();
+        let start = player.rect.point();
+        let grab = player.rect.center();
+        for offset in [Vec2::ZERO, vec2(-150.0, -700.0)] {
+            let input = FrameInput {
+                mouse_down: true,
+                mouse_position: (grab + offset).into(),
+                ..FrameInput::default()
+            };
+            player.update(1.0 / 60.0, &input);
+            assert!((player.rect.point() - start - offset).length() < 0.01);
+        }
     }
 }

@@ -88,6 +88,11 @@ impl GameWorld {
         &self.weapon
     }
 
+    #[cfg(test)]
+    pub fn grant_medals(&mut self, amount: i32) {
+        self.tally.medals += amount;
+    }
+
     // ---- 购买 / 装备（集中校验，避免散落在状态机各处）----
     pub fn try_buy_weapon(&mut self, weapon_type: WeaponType) -> bool {
         let price = weapon_type.price();
@@ -148,7 +153,7 @@ impl GameWorld {
             return;
         }
         let weapon = self.weapon.current;
-        self.player.fire_cooldown = weapon.fire_rate();
+        self.player.fire_cooldown = weapon.fire_interval();
 
         let x = self.player.rect.center().x - BULLET_W / 2.0;
         self.player_bullets.fire(

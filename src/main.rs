@@ -9,7 +9,6 @@ mod constants;
 mod game;
 mod runtime;
 mod ui;
-mod utils;
 
 use app::App;
 use constants::{CANVAS, WINDOW_HEIGHT, WINDOW_WIDTH};

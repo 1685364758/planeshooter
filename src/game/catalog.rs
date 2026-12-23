@@ -66,12 +66,13 @@ impl WeaponType {
         }
     }
 
-    pub fn fire_rate(&self) -> f32 {
+    /// 两次射击的间隔（秒），越小射速越快。
+    pub fn fire_interval(&self) -> f32 {
         match self {
-            WeaponType::Basic => WEAPON_BASIC_FIRE_RATE,
-            WeaponType::Rapid => WEAPON_RAPID_FIRE_RATE,
-            WeaponType::Spread => WEAPON_SPREAD_FIRE_RATE,
-            WeaponType::RapidSpread => WEAPON_SPREAD_FIRE_RATE / 2.0,
+            WeaponType::Basic => WEAPON_BASIC_FIRE_INTERVAL,
+            WeaponType::Rapid => WEAPON_RAPID_FIRE_INTERVAL,
+            WeaponType::Spread => WEAPON_SPREAD_FIRE_INTERVAL,
+            WeaponType::RapidSpread => WEAPON_SPREAD_FIRE_INTERVAL / 2.0,
         }
     }
 
@@ -81,15 +82,6 @@ impl WeaponType {
             WeaponType::Rapid => WEAPON_RAPID_PRICE,
             WeaponType::Spread => WEAPON_SPREAD_PRICE,
             WeaponType::RapidSpread => WEAPON_RAPID_SPREAD_PRICE,
-        }
-    }
-}
-
-impl ShopItemType {
-    pub fn price(&self) -> i32 {
-        match self {
-            ShopItemType::Weapon(weapon) => weapon.price(),
-            ShopItemType::Consumable(consumable) => consumable.price(),
         }
     }
 }

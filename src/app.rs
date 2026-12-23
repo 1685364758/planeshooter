@@ -3,7 +3,7 @@ use macroquad::prelude::*;
 
 use crate::game::{BotMatch, BotPersonality, GameSettings, GameWorld};
 use crate::runtime::{Assets, FrameInput, LayoutContext};
-use crate::ui::{ScrollViewState, Ui, UiAction};
+use crate::ui::{Ui, UiAction};
 
 #[derive(PartialEq, Copy, Clone, Debug)]
 pub enum GameState {
@@ -21,7 +21,6 @@ pub struct App {
     pub settings: GameSettings,
     state: GameState,
     previous_state: GameState,
-    shop_scroll_state: ScrollViewState,
     /// 正在观看的机器人对局，仅在 `Spectating` 状态下存在。
     bot_match: Option<BotMatch>,
 }
@@ -33,7 +32,6 @@ impl App {
             settings: GameSettings::new(),
             state: GameState::MainMenu,
             previous_state: GameState::MainMenu,
-            shop_scroll_state: ScrollViewState::new(),
             bot_match: None,
         }
     }
@@ -153,13 +151,7 @@ impl App {
     }
 
     fn handle_shop(&mut self, ui: Ui<'_>) {
-        match ui.draw_shop(
-            self.world.medals(),
-            &self.world.weapon().owned,
-            self.world.weapon().current,
-            self.world.bg_scroll_y(),
-            &mut self.shop_scroll_state,
-        ) {
+        match ui.draw_shop(&self.world) {
             UiAction::Back => self.state = self.previous_state,
             UiAction::BuyWeapon(weapon_type) => {
                 self.world.try_buy_weapon(weapon_type);
@@ -174,8 +166,7 @@ impl App {
 
     fn handle_settings(&mut self, ui: Ui<'_>, assets: &Assets) {
         let action = ui.draw_settings(&mut self.settings, self.world.bg_scroll_y());
-        // 设置面板每次绘制后都把最新音量同步给 BGM，这样拖动滑块时即时生效，
-        // 无需再让 draw_settings 额外返回“是否变化”。
+        // 设置面板每次绘制后都把最新音量同步给 BGM，这样拖动滑块时即时生效。
         set_sound_volume(&assets.bgm, self.settings.actual_bgm_volume());
         if let UiAction::Back = action {
             self.state = self.previous_state;

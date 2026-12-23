@@ -5,7 +5,6 @@ use macroquad::prelude::*;
 use super::Ui;
 use crate::constants::*;
 use crate::game::{GameWorld, RewardPopup};
-use crate::runtime::{draw_text_ex, measure_text, TextParams};
 
 /// 把贴图拉伸绘制到指定矩形。
 fn draw_sprite(texture: &Texture2D, rect: Rect, tint: Color) {
@@ -73,8 +72,8 @@ impl Ui<'_> {
     fn draw_reward_popup(&self, popup: &RewardPopup) {
         let progress = popup.progress();
         let alpha = (2.0 * (1.0 - progress)).min(1.0);
-        let font_size = self.layout.ui(28.0);
-        let line_h = font_size;
+        let text_size = 28.0;
+        let line_h = self.layout.ui(text_size);
 
         let mut lines = vec![(format!("+{}", popup.reward.score), YELLOW)];
         if popup.reward.medals > 0 {
@@ -86,22 +85,14 @@ impl Ui<'_> {
         let top = (popup.position.y - rise).max(line_h);
         let shadow = self.layout.ui(2.0);
         for (i, (text, color)) in lines.iter().enumerate() {
-            let text_w = measure_text(text, &self.assets.font, font_size);
+            let text_w = self.text_width(text, text_size);
             let max_x = (CANVAS.w - text_w).max(0.0);
             let x = (popup.position.x - text_w / 2.0).clamp(0.0, max_x);
             let y = top + line_h * i as f32;
             // 先画一层黑色阴影，保证在杂乱背景上看得清
             for (offset, color) in [(shadow, BLACK), (0.0, *color)] {
-                draw_text_ex(
-                    text,
-                    x + offset,
-                    y + offset,
-                    TextParams {
-                        font: &self.assets.font,
-                        font_size,
-                        color: Color { a: alpha, ..color },
-                    },
-                );
+                let color = Color { a: alpha, ..color };
+                self.text(text, x + offset, y + offset, text_size, color);
             }
         }
     }
@@ -125,16 +116,8 @@ impl Ui<'_> {
             draw_rectangle(self.layout.ui(10.0), bar_y, bar_w, self.layout.ui(5.0), GREEN);
         }
         for (i, (text, color)) in lines.into_iter().enumerate() {
-            draw_text_ex(
-                &text,
-                self.layout.ui(10.0),
-                self.layout.ui(30.0 + 35.0 * i as f32),
-                TextParams {
-                    font: &self.assets.font,
-                    font_size: self.layout.ui(30.0),
-                    color,
-                },
-            );
+            let y = self.layout.ui(30.0 + 35.0 * i as f32);
+            self.text(&text, self.layout.ui(10.0), y, 30.0, color);
         }
     }
 }
