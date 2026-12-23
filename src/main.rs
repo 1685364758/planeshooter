@@ -1,6 +1,7 @@
 //! --- 隐藏控制台窗口 ---
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use macroquad::miniquad::conf::{LinuxBackend, Platform};
 use macroquad::prelude::*;
 
 mod app;
@@ -39,6 +40,19 @@ fn draw_splash_frame(font: &UiFont) {
     }
 }
 
+/// Linux 窗口后端，其他平台会忽略。
+///
+/// 默认使用 X11（Wayland 桌面上经由 XWayland），因为引擎的原生 Wayland 实现
+/// 在 GNOME 这类不提供标题栏的桌面上可能卡死在启动阶段。
+/// 设置环境变量 `PLANESHOOTER_WAYLAND=1` 可改用原生 Wayland。
+fn linux_backend() -> LinuxBackend {
+    if std::env::var_os("PLANESHOOTER_WAYLAND").is_some_and(|value| value == "1") {
+        LinuxBackend::WaylandWithX11Fallback
+    } else {
+        LinuxBackend::X11Only
+    }
+}
+
 /// 窗口配置函数，定义游戏窗口的初始属性
 fn window_conf() -> Conf {
     Conf {
@@ -50,6 +64,10 @@ fn window_conf() -> Conf {
         window_resizable: true,
         // 按物理像素渲染，避免系统缩放把画面拉糊
         high_dpi: true,
+        platform: Platform {
+            linux_backend: linux_backend(),
+            ..Default::default()
+        },
         ..Default::default()
     }
 }
