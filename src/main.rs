@@ -45,10 +45,10 @@ fn draw_splash_frame(font: &UiFont) {
 /// 在 GNOME 这类不提供标题栏的桌面上可能卡死在启动阶段。
 /// 设置环境变量 `PLANESHOOTER_WAYLAND=1` 可改用原生 Wayland。
 fn linux_backend() -> LinuxBackend {
-    if std::env::var_os("PLANESHOOTER_WAYLAND").is_some_and(|value| value == "1") {
-        LinuxBackend::WaylandWithX11Fallback
-    } else {
+    if std::env::var_os("PLANESHOOTER_X11").is_some_and(|value| value == "1") {
         LinuxBackend::X11Only
+    } else {
+        LinuxBackend::WaylandWithX11Fallback
     }
 }
 
