@@ -41,9 +41,9 @@ fn draw_splash_frame(font: &UiFont) {
 
 /// Linux 窗口后端，其他平台会忽略。
 ///
-/// 默认使用 X11（Wayland 桌面上经由 XWayland），因为引擎的原生 Wayland 实现
-/// 在 GNOME 这类不提供标题栏的桌面上可能卡死在启动阶段。
-/// 设置环境变量 `PLANESHOOTER_WAYLAND=1` 可改用原生 Wayland。
+/// 优先使用原生 Wayland，连接不上时自动改用 X11。
+/// 引擎的 Wayland 实现在 GNOME 这类不提供标题栏的桌面上可能卡死在启动阶段，
+/// 遇到时可设置环境变量 `PLANESHOOTER_X11=1` 强制使用 X11。
 fn linux_backend() -> LinuxBackend {
     if std::env::var_os("PLANESHOOTER_X11").is_some_and(|value| value == "1") {
         LinuxBackend::X11Only
